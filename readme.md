@@ -348,5 +348,5 @@ Primary files to inspect:
 
 This provides the complete implementation map for contributors and reviewers.
 
-<img width="2816" height="1536" alt="tradewatch-logo-tp" src="https://github.com/user-attachments/assets/469fdac8-7129-4d45-b17c-f9ac931ef2bb" />
+<img width="2816" height="1536" alt="Gemini_Generated_Image_iv1ativ1ativ1ati" src="https://github.com/user-attachments/assets/440ec872-5c55-483a-b4e8-4e07ac4ad175" />
 
