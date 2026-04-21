@@ -1,0 +1,348 @@
+# TradeWatch
+
+TradeWatch is a local desktop trading workstation built with PyQt6.
+It combines:
+
+- Yahoo Finance market data (price, candles, fundamentals)
+- Technical signal detection (20+ indicators/patterns)
+- News aggregation and relevance scoring
+- AI chat analysis (Anthropic or Ollama)
+- Optional TradingView MCP integration
+- Optional MiroFish-Offline multi-agent simulation backend
+
+This repository is prepared for open-source distribution with environment-based key management and a non-secret default setup.
+
+## 1. What This Project Does
+
+TradeWatch lets a user enter a ticker and receive:
+
+1. Market snapshot and fundamentals
+2. Technical signal breakdown
+3. News context
+4. Agent-style positioning insights
+5. Ongoing chat explanations with optional MCP tool calls
+
+The app runs locally. External services are optional and are controlled via environment variables.
+
+## 2. Architecture Overview
+
+Data flow (analysis path):
+
+```text
+User ticker input
+  -> AnalysisWorker (QThread)
+      -> data/stocks.py                (yfinance price/fundamentals/SMA/ATR)
+      -> analysis/news.py              (yfinance + NewsAPI + Polygon)
+      -> analysis/pattern_detector.py  (technical + candlestick signals)
+      -> analysis/mirofish_bridge.py   (optional MiroFish backend HTTP)
+           OR fallback -> analysis/agent_positions.py
+      -> main.py assembles report payload
+  -> ui/overlay.py renders tabs/cards/report
+```
+
+Data flow (chart path):
+
+```text
+Chart tab load
+  -> ui/chart_widget.py _ChartWorker   (yfinance OHLCV)
+  -> ui/chart_widget.py _PatternWorker (detect_signals)
+  -> ui/chart_widget.py _TvWorker      (TradingView MCP enrichment, optional)
+  -> HUD + markers update in chart UI
+```
+
+## 3. Core Integrations
+
+### 3.1 Yahoo Finance (primary market source)
+
+Used by:
+
+- `data/stocks.py` for price, moving averages, ATR, and fundamentals
+- `ui/chart_widget.py` for OHLCV candlestick data
+- `analysis/news.py` as one of the news sources
+
+No API key required.
+
+### 3.2 Technical Analysis Engine
+
+Implemented in `analysis/pattern_detector.py`.
+
+Signals include momentum, trend, volume, volatility, and candlestick structures (RSI/MACD/Stochastic/ADX/OBV/Bollinger/ATR/etc.).
+
+### 3.3 TradingView MCP (optional)
+
+Implemented through `analysis/tradingview_mcp.py` and chat routing in `analysis/ai_analyzer.py`.
+
+Capabilities include:
+
+- Tool discovery (`/tv-tools`)
+- MCP health checks (`/tv-status`)
+- Price helper (`/tv-price AAPL`)
+- Full combined analysis via `combined_analysis`
+- Strategy backtests and comparisons
+
+This uses a local MCP process (default launcher: `uvx tradingview-mcp-server`).
+
+### 3.4 MiroFish-Offline Backend (optional)
+
+Bridge implemented in `analysis/mirofish_bridge.py`.
+
+When enabled:
+
+1. TradeWatch calls the local MiroFish API
+2. Runs setup/simulation/interview flow
+3. Returns structured agent stances
+
+If unavailable/timeouts occur, TradeWatch falls back automatically to local agent logic in `analysis/agent_positions.py`.
+
+### 3.5 AI Provider Layer
+
+Configured in `config.py` via `AI_PROVIDER`:
+
+- `anthropic`: uses Anthropic API key
+- `ollama`: local model serving, no cloud key required
+
+## 4. Requirements
+
+- Windows/macOS/Linux
+- Python 3.11+ recommended
+- Optional: Ollama for local LLM mode
+- Optional: `uvx` for TradingView MCP launcher
+- Optional: Docker + Neo4j for full MiroFish-Offline setup
+
+Install Python dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+## 5. Open-Source Safe Setup (Keys + Secrets)
+
+### 5.1 Create local environment file
+
+```bash
+cp .env.example .env
+```
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+### 5.2 Fill only your own keys in `.env`
+
+- `ANTHROPIC_API_KEY` (required only if `AI_PROVIDER=anthropic`)
+- `NEWS_API_KEY` (optional)
+- `POLYGON_API_KEY` (optional)
+
+Never commit `.env`.
+
+### 5.3 .gitignore policy
+
+This repo includes a root `.gitignore` that excludes:
+
+- `.env` and local env variants
+- virtual environments
+- runtime data (`capture/`, `scratchpad/`, history caches)
+- local tool folders (`.claude/`, temp folders)
+- nested MiroFish runtime folders and logs
+
+## 6. Full Environment Variable Reference
+
+All values are loaded in `config.py` using `python-dotenv`.
+
+### 6.1 AI and provider settings
+
+- `AI_PROVIDER`: `anthropic` or `ollama`
+- `ANTHROPIC_API_KEY`: required for Anthropic mode
+- `CLAUDE_MODEL`: Anthropic model name
+- `OLLAMA_HOST`: Ollama host URL
+- `OLLAMA_VISION_MODEL`: vision-capable local model
+- `OLLAMA_TEXT_MODEL`: text model
+- `OLLAMA_TIMEOUT_SEC`: Ollama request timeout
+
+### 6.2 News and market keys
+
+- `NEWS_API_KEY`: optional NewsAPI key
+- `POLYGON_API_KEY`: optional Polygon key
+
+### 6.3 App and capture behavior
+
+- `CAPTURE_INTERVAL`
+- `WINDOW_TITLE`
+- `MAX_SCREENSHOT_WIDTH`
+- `SCREENSHOT_QUALITY`
+
+### 6.4 Live refresh tuning
+
+- `LIVE_PATTERN_REFRESH_SEC`
+- `LIVE_AGENT_REFRESH_SEC`
+
+### 6.5 MiroFish bridge
+
+- `MIROFISH_ENABLED`
+- `MIROFISH_API_BASE`
+- `MIROFISH_REQUEST_TIMEOUT_SEC`
+- `MIROFISH_MAX_SETUP_WAIT_SEC`
+- `MIROFISH_MAX_INTERVIEW_WAIT_SEC`
+- `MIROFISH_ANALYSIS_MAX_WAIT_SEC`
+- `MIROFISH_SETUP_INLINE_WAIT_SEC`
+
+### 6.6 TradingView MCP
+
+- `TRADINGVIEW_MCP_ENABLED`
+- `TRADINGVIEW_MCP_AUTO`
+- `TRADINGVIEW_MCP_COMMAND`
+- `TRADINGVIEW_MCP_ARGS`
+- `TRADINGVIEW_MCP_TIMEOUT_SEC`
+- `TRADINGVIEW_MCP_RUN_ON_ANALYSIS`
+- `TRADINGVIEW_MCP_RUN_COMMANDS`
+
+### 6.7 Optional OpenCLAW handoff
+
+- `OPENCLAW_ENABLED`
+- `OPENCLAW_CMD`
+- `OPENCLAW_THINKING`
+
+## 7. Running the Application
+
+### 7.1 Recommended launcher
+
+```bat
+run.bat
+```
+
+`run.bat` performs startup orchestration:
+
+1. Checks/starts Ollama if installed
+2. Checks optional TradingView MCP launcher availability
+3. Checks optional MiroFish backend health and starts it if possible
+4. Runs `main.py` using `.venv\Scripts\python.exe` if present, else `python`
+
+### 7.2 Direct run
+
+```bash
+python main.py
+```
+
+## 8. TradingView MCP Usage
+
+In chat, supported command patterns include:
+
+```text
+/tv-tools
+/tv-status
+/tv-price AAPL
+/tv market_snapshot {}
+/tv combined_analysis {"symbol":"TSLA"}
+/tv backtest_strategy {"symbol":"AAPL","strategy":"rsi","period":"1y"}
+/tv compare_strategies {"symbol":"AAPL","period":"1y"}
+```
+
+Natural language auto-routing (when `TRADINGVIEW_MCP_AUTO=1`) recognizes prompts like:
+
+- "market snapshot"
+- "price of TSLA"
+- "combined analysis NVDA"
+- "backtest rsi for BTC-USD"
+
+## 9. MiroFish-Offline Integration Details
+
+TradeWatch can use the bundled `MiroFish-Offline` project as a local simulation engine.
+
+### 9.1 Backend location
+
+- `MiroFish-Offline/backend/run.py`
+
+### 9.2 Required services
+
+- Neo4j 5.15 (graph memory)
+- Ollama with compatible LLM and embedding models
+
+### 9.3 MiroFish environment
+
+Copy and configure:
+
+```bash
+cp MiroFish-Offline/.env.example MiroFish-Offline/.env
+```
+
+Fill:
+
+- `LLM_BASE_URL`, `LLM_MODEL_NAME`
+- `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`
+- `EMBEDDING_MODEL`, `EMBEDDING_BASE_URL`
+- `OPENAI_API_BASE_URL` / `OPENAI_API_KEY` for CAMEL/OASIS compatibility
+
+### 9.4 Fallback behavior
+
+If MiroFish is disabled or unavailable, TradeWatch still works by falling back to local agent positioning.
+
+## 10. UI Tabs
+
+`ui/overlay.py` tab stack:
+
+1. Analysis
+2. Chat
+3. News
+4. Agents
+5. History
+6. Settings
+7. Chart
+
+## 11. Open-Source Publishing Checklist
+
+Before publishing:
+
+1. Rotate any previously exposed API keys/passwords
+2. Ensure `.env` files are not tracked
+3. Remove local artifacts (`capture/`, `scratchpad/`, temp folders)
+4. Use a non-personal Git identity if desired
+5. Validate setup from a clean clone using only `.env.example`
+
+Recommended pre-push scan:
+
+```bash
+rg -n --hidden -S "(API_KEY|sk-|BEGIN RSA PRIVATE KEY|BEGIN OPENSSH PRIVATE KEY|C:\\Users\\)" -g '!**/.git/**'
+```
+
+## 12. Privacy and Attribution Notes
+
+- Do not publish real credentials or local absolute paths.
+- MiroFish-Offline is a bundled upstream project with its own license and attribution in `MiroFish-Offline/`.
+- Preserve upstream license terms when distributing combined work.
+
+## 13. Troubleshooting
+
+### 13.1 App starts but no AI output
+
+- Check `AI_PROVIDER` mode
+- Ensure matching key/service is configured (`ANTHROPIC_API_KEY` or Ollama running)
+
+### 13.2 TradingView MCP commands fail
+
+- Verify `TRADINGVIEW_MCP_COMMAND` and `TRADINGVIEW_MCP_ARGS`
+- Confirm `uvx` is installed if using defaults
+
+### 13.3 MiroFish data unavailable
+
+- Confirm Neo4j and MiroFish backend health endpoints
+- Verify MiroFish `.env` settings and model availability
+- App should still run in local fallback mode
+
+## 14. Developer Notes
+
+Primary files to inspect:
+
+- `main.py`
+- `config.py`
+- `analysis/ai_analyzer.py`
+- `analysis/tradingview_mcp.py`
+- `analysis/mirofish_bridge.py`
+- `analysis/news.py`
+- `analysis/pattern_detector.py`
+- `data/stocks.py`
+- `ui/overlay.py`
+- `ui/chart_widget.py`
+
+This provides the complete implementation map for contributors and reviewers.

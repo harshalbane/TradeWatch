@@ -1,0 +1,49 @@
+# -----------------------------
+# Secrets and local environment
+# -----------------------------
+.env
+.env.local
+.env.*.local
+
+# -----------------------------
+# Python cache and virtual envs
+# -----------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+
+# -----------------------------
+# App runtime artifacts
+# -----------------------------
+capture/
+scratchpad/
+history.json
+history_mirofish_cache.json
+
+# -----------------------------
+# Local tooling and temp folders
+# -----------------------------
+.claude/
+tmpclaude-*/
+
+# -----------------------------
+# Editor / OS artifacts
+# -----------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# -----------------------------
+# Nested project local state
+# -----------------------------
+MiroFish-Offline/.env
+MiroFish-Offline/backend/.venv/
+MiroFish-Offline/backend/.venv311/
+MiroFish-Offline/backend/logs/
+MiroFish-Offline/backend/uploads/
+MiroFish-Offline/logs/
+MiroFish-Offline/uploads/
