@@ -347,3 +347,6 @@ Primary files to inspect:
 - `ui/chart_widget.py`
 
 This provides the complete implementation map for contributors and reviewers.
+
+<img width="2816" height="1536" alt="tradewatch-logo-tp" src="https://github.com/user-attachments/assets/469fdac8-7129-4d45-b17c-f9ac931ef2bb" />
+
