@@ -348,5 +348,5 @@ Primary files to inspect:
 
 This provides the complete implementation map for contributors and reviewers.
 
-<img width="2816" height="1536" alt="Gemini_Generated_Image_iv1ativ1ativ1ati" src="https://github.com/user-attachments/assets/440ec872-5c55-483a-b4e8-4e07ac4ad175" />
+<img width="2816" height="1536" alt="Adobe Express - file" src="https://github.com/user-attachments/assets/d302d11b-37f2-4556-a4d2-6f768ac95b2e" />
 
