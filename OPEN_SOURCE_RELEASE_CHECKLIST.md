@@ -7,6 +7,14 @@ Use this checklist before publishing TradeWatch.
 1. Confirm `.env` is ignored and not tracked
 2. Confirm no API keys in tracked files
 3. Rotate any keys previously stored in local files
+4. Verify no secret-containing files are already in git history
+
+Verification commands:
+
+```bash
+git check-ignore -v .env MiroFish-Offline/.env
+git ls-files .env MiroFish-Offline/.env
+```
 
 ## 2. Privacy / Identity Hygiene
 
@@ -26,6 +34,16 @@ git config user.email "you@users.noreply.github.com"
 1. Keep `.env.example` placeholders only
 2. Exclude runtime artifacts (`capture/`, `scratchpad/`, caches)
 3. Verify nested projects have their own secret-ignore policy
+4. Decide nested repo strategy for `MiroFish-Offline/`:
+	- Keep as separate repository/submodule, or
+	- Remove `MiroFish-Offline/.git` to vendor it into one monorepo
+
+Check nested repos before first publish:
+
+```bash
+git rev-parse --is-inside-work-tree
+git -C MiroFish-Offline rev-parse --is-inside-work-tree
+```
 
 ## 4. Documentation Completeness
 

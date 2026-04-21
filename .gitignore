@@ -38,6 +38,12 @@ tmpclaude-*/
 Thumbs.db
 
 # -----------------------------
+# Local planning/instructions docs
+# -----------------------------
+OPEN_SOURCE_RELEASE_CHECKLIST.md
+CLAUDE.md
+
+# -----------------------------
 # Nested project local state
 # -----------------------------
 MiroFish-Offline/.env
