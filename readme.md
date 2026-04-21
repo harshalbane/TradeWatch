@@ -1,4 +1,5 @@
 # TradeWatch
+<img width="1024" height="559" alt="image" src="https://github.com/user-attachments/assets/c5433c4f-b99f-45c9-94a6-bb6f35a455a8" />
 
 TradeWatch is a local desktop trading workstation built with PyQt6.
 It combines:
