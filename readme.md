@@ -25,6 +25,9 @@ TradeWatch lets a user enter a ticker and receive:
 
 The app runs locally. External services are optional and are controlled via environment variables.
 
+<img width="1920" height="1032" alt="python3 13_9pMdzTSHRP" src="https://github.com/user-attachments/assets/af382b2a-5efd-4e37-b0a8-4344f6285493" />
+
+
 ## 2. Architecture Overview
 
 Data flow (analysis path):
@@ -40,6 +43,7 @@ User ticker input
       -> main.py assembles report payload
   -> ui/overlay.py renders tabs/cards/report
 ```
+<img width="1920" height="1032" alt="python3 13_weC585m6p8" src="https://github.com/user-attachments/assets/95a4bb13-50dc-4c31-b2f2-c6613ef8103e" />
 
 Data flow (chart path):
 
@@ -62,6 +66,9 @@ Used by:
 - `analysis/news.py` as one of the news sources
 
 No API key required.
+
+<img width="1920" height="1032" alt="python3 13_noKUHa9iIj" src="https://github.com/user-attachments/assets/d9e514f3-645c-47d3-9936-607c52d47743" />
+
 
 ### 3.2 Technical Analysis Engine
 
@@ -94,6 +101,9 @@ When enabled:
 3. Returns structured agent stances
 
 If unavailable/timeouts occur, TradeWatch falls back automatically to local agent logic in `analysis/agent_positions.py`.
+
+<img width="1920" height="1032" alt="python3 13_L45VjPBnUo" src="https://github.com/user-attachments/assets/78802a38-8638-4f48-8f51-916d4e64e665" />
+
 
 ### 3.5 AI Provider Layer
 
