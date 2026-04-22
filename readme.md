@@ -43,7 +43,6 @@ User ticker input
       -> main.py assembles report payload
   -> ui/overlay.py renders tabs/cards/report
 ```
-<img width="1920" height="1032" alt="python3 13_weC585m6p8" src="https://github.com/user-attachments/assets/95a4bb13-50dc-4c31-b2f2-c6613ef8103e" />
 
 Data flow (chart path):
 
@@ -176,6 +175,8 @@ All values are loaded in `config.py` using `python-dotenv`.
 
 - `NEWS_API_KEY`: optional NewsAPI key
 - `POLYGON_API_KEY`: optional Polygon key
+  <img width="1920" height="1032" alt="python3 13_weC585m6p8" src="https://github.com/user-attachments/assets/95a4bb13-50dc-4c31-b2f2-c6613ef8103e" />
+
 
 ### 6.3 App and capture behavior
 
