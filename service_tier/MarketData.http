@@ -1,0 +1,13 @@
+@baseUrl = http://127.0.0.1:5080
+
+### Stored bars
+GET {{baseUrl}}/bars/AAPL?mic=XNGS&period=3mo
+
+### Technical signals from those bars
+GET {{baseUrl}}/signals/AAPL?mic=XNGS&period=3mo
+
+### Missing data (404)
+GET {{baseUrl}}/signals/NO-SNAPSHOT
+
+### Unsupported interval (422)
+GET {{baseUrl}}/signals/AAPL?interval=5m

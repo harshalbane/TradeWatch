@@ -1,0 +1,8 @@
+**
+!data_service/
+!data_service/requirements.txt
+!data_service/bars.py
+!data_service/ingest.py
+!data_service/main.py
+!analysis/
+!analysis/pattern_detector.py

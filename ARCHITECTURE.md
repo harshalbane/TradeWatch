@@ -152,7 +152,8 @@ if someone asks to go deeper.
 - Reads from DuckDB; never fetches per request
 
 **Bar store** — DuckDB over Parquet. Columnar, so a query over `close` never reads the
-other columns. Filled by the bulk loader on a schedule.
+other columns. Filled by the bulk loader on a schedule. The loader owns the market-data
+provider adapter; the service reads the same OHLCV schema regardless of provider.
 
 ---
 
@@ -245,7 +246,11 @@ GET /agents/{ticker}           -> AgentPosition[], source: "mirofish" | "local"
 Notes:
 - `/quote` is separate from `/fundamentals`. In the old code these were one function,
   which is why a price refresh dragged a year of daily bars with it.
-- `/signals` does not accept bars as input. The server fetches and caches.
+- `/signals` reads stored bars for the requested period and MIC; no provider call
+  or pandas object crosses the API boundary. It requires at least 20 bars and
+  returns the last stored close as `currentPrice`.
+- The initial `/bars` slice supports daily bars (`1d`) only. `mic` selects the exchange
+  segment (default `XNGS`); daily bar dates are exchange-local session dates.
 - `/agents` reports `source` so the UI can show whether MiroFish or the local fallback
   answered.
 - Set `Cache-Control` on responses: short on `/quote`, long on `/fundamentals`.
@@ -288,14 +293,19 @@ is doing, and never draw more than the screen can show.**
 
 ## Build order
 
-1. FastAPI wrapper over the existing Python functions + Dockerfile
+1. FastAPI `/health` and `/bars` + Dockerfile. Import daily bars directly to Parquet
+   with a one-shot loader; never call the provider from the API. Twelve Data is the
+   first adapter to trial, not a required provider.
 2. Deploy to Azure Container Apps — early, it is the step most likely to surprise
-3. Service tier: typed client to the data service, `HybridCache`
+3. Service tier: typed client to the data service, `HybridCache`. ASP.NET Core
+   exposes daily `/bars` and `/signals` with separate one-minute in-process caches.
+   Both can be tested against the local Python service before deployment.
 4. Web app shell with `lightweight-charts`
 5. SignalR push
 6. GitHub Actions CI — C#, Python, frontend
 7. Tests
-8. DuckDB bulk loader; migrate off request-time fetches
+8. Schedule and expand the bulk loader; finish migrating legacy desktop data paths
+   without porting or changing the existing indicator calculations.
 
 Each step should leave something that runs.
 

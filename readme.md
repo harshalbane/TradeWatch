@@ -54,6 +54,67 @@ Chart tab load
   -> HUD + markers update in chart UI
 ```
 
+### TradeWatch 1.1: historical bar service
+
+The new data service runs independently of the desktop app. From the repository
+root with Python 3.13, run:
+
+```sh
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r data_service/requirements.txt
+TWELVE_DATA_API_KEY=demo python -m data_service.ingest AAPL --mic XNGS
+python -m uvicorn data_service.main:app
+```
+
+Then try:
+
+```sh
+curl -fsS http://127.0.0.1:8000/health
+curl -fsS 'http://127.0.0.1:8000/bars/AAPL?mic=XNGS&period=3mo&interval=1d'
+```
+
+The endpoint returns stored daily OHLCV bars oldest first; the last bar's `date`
+is the latest session in the response, not a live quote. No snapshot or no bars in
+the requested period returns `404`. Rerun the import to refresh a snapshot. Set
+`TWELVE_DATA_API_KEY` privately in your shell for other symbols, and pass the
+instrument's exact MIC (exchange segment) as listed by Twelve Data. Coverage and
+delay depend on your plan. The API itself does not need a provider key.
+
+To run the Linux container after importing the local snapshot:
+
+```sh
+docker build --platform linux/amd64 -t tradewatch-data -f data_service/Dockerfile .
+docker run --rm --platform linux/amd64 -p 127.0.0.1:8000:8000 \
+  -v "$PWD/market-bars:/bars:ro" tradewatch-data
+```
+
+### TradeWatch 1.1: ASP.NET Core service tier
+
+With the Python service running on port `8000`, open a second terminal in the
+repository root and run with .NET 10:
+
+```sh
+dotnet run --project service_tier -- --urls http://127.0.0.1:5080
+```
+
+From another terminal:
+
+```sh
+curl -fsS http://127.0.0.1:5080/health
+curl -fsS 'http://127.0.0.1:5080/bars/AAPL?mic=XNGS&period=3mo&interval=1d'
+curl -fsS 'http://127.0.0.1:5080/signals/AAPL?mic=XNGS&period=3mo&interval=1d'
+```
+
+Set `DataService__BaseUrl` if Python is listening elsewhere. The C# service
+caches successful bar and signal responses separately for one minute per ticker,
+exchange, and period. Signals reuse the desktop indicator calculations on stored
+bars; `currentPrice` is the latest stored close, not a live quote. At least 20
+bars in the requested period are required for signals.
+It doesn't contact a market-data provider or need an API key. SignalR, polling,
+and MiroFish orchestration aren't wired into these endpoints. To see the OpenAPI
+document, start with `ASPNETCORE_ENVIRONMENT=Development` and open `/openapi/v1.json`.
+
 ## 3. Core Integrations
 
 ### 3.1 Yahoo Finance (primary market source)

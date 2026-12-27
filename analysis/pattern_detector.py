@@ -11,7 +11,6 @@ import io
 import contextlib
 
 import pandas as pd
-import yfinance as yf
 
 try:
     import ta
@@ -30,6 +29,8 @@ def _safe_float(val) -> Optional[float]:
 
 def fetch_ohlcv(ticker: str, period: str = "3mo", interval: str = "1d") -> pd.DataFrame:
     """Fetch OHLCV data from yfinance and return a clean DataFrame."""
+    import yfinance as yf
+
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             t = yf.Ticker(ticker)
@@ -51,7 +52,11 @@ def detect_signals(ticker: str, period: str = "3mo", interval: str = "1d") -> Di
       - current_price: last close price
       - error: error message if data fetch failed
     """
-    df = fetch_ohlcv(ticker, period=period, interval=interval)
+    return detect_signals_from_bars(fetch_ohlcv(ticker, period=period, interval=interval))
+
+
+def detect_signals_from_bars(df: pd.DataFrame) -> Dict[str, Any]:
+    """Run the existing signal calculations on chronologically ordered OHLCV bars."""
     if df.empty or len(df) < 20:
         return {
             "signals": [],
