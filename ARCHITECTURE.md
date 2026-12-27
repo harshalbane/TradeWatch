@@ -84,7 +84,7 @@ flowchart TB
         hist[("<b>History store</b><br/><i>[SQLite, EF Core]</i><br/>Reports and agent positions")]
         loader["<b>Bulk loader</b><br/><i>[Python, scheduled]</i><br/>Fills the bar store"]
         mf["<b>Agent simulation</b><br/><i>[MiroFish, Python]</i><br/>Differentiated agent positions"]
-        graph[("<b>Graph store</b><br/><i>[Neo4j]</i><br/>Agent social graph")]
+        graphStore[("<b>Graph store</b><br/><i>[Neo4j]</i><br/>Agent social graph")]
     end
 
     md["<b>Market data provider</b><br/><i>[External System]</i>"]
@@ -101,7 +101,7 @@ flowchart TB
     data -->|"Reads bars<br/>[SQL]"| bars
     loader -->|"Writes Parquet files"| bars
     loader -->|"Fetches history<br/>[HTTPS]"| md
-    mf -->|"Reads and writes<br/>[Bolt]"| graph
+    mf -->|"Reads and writes<br/>[Bolt]"| graphStore
     mf -->|"Agent reasoning<br/>[OpenAI-compatible HTTPS]"| inf
 
     classDef person fill:#EEEDFE,stroke:#534AB7,color:#26215C
@@ -110,7 +110,7 @@ flowchart TB
     classDef ext fill:#EFEFEF,stroke:#878787,color:#2C2C2C,stroke-dasharray:4 3
     class trader person
     class web,api,data,loader,mf container
-    class bars,hist,graph store
+    class bars,hist,graphStore store
     class md,ai,inf ext
 ```
 
