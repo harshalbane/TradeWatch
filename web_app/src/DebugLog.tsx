@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 import type { AgentLogEntry } from './marketData'
+import { Chevron } from './ui'
 
 export function DebugToggle({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-sm text-muted">
-      <input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} className="size-4 accent-up" />
+    <label className="flex cursor-pointer items-center gap-2 text-sm text-soft">
+      <input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} className="size-4 accent-ink" />
       Debug
     </label>
   )
@@ -46,22 +47,22 @@ export function DebugLog({ log }: { log: AgentLogEntry[] }) {
         if (view.scrollHeight - view.scrollTop - view.clientHeight < 40) follow.current = true
         lastTop.current = view.scrollTop
       }}
-      className="mt-3 h-96 overflow-y-auto rounded-lg border border-line bg-page p-3 font-mono text-xs leading-relaxed focus-visible:outline-2 focus-visible:outline-up">
+      className="mt-3 h-96 overflow-y-auto rounded-lg border border-line bg-page p-3 font-mono text-xs leading-relaxed">
       {log.length === 0 && <p className="text-muted">$ Waiting for a run...</p>}
       {log.map(line => {
         const label = <>
           <span className="text-muted">{clock.format(new Date(line.at))}</span>{' '}
-          <span className="font-semibold text-ink">[{line.agent ?? 'System'}]</span>{' '}
+          <span className="font-medium text-ink">[{line.agent ?? 'System'}]</span>{' '}
           {line.kind !== 'info' && <span className={lineColor[line.kind]}>{line.kind}</span>}
         </>
-        if (line.kind === 'posts') return <div key={line.id} className="mb-1.5">{label}<Posts text={line.text} /></div>
+        if (line.kind === 'posts') return <div key={line.id} className="mb-2">{label}<Posts text={line.text} /></div>
         return line.kind === 'prompt' ? (
-          <details key={line.id} className="mb-1.5">
-            <summary className="cursor-pointer">{label} <span className="text-muted">({line.text.length.toLocaleString('en-US')} characters)</span></summary>
-            <p className="mt-1 border-l border-line pl-3 break-words whitespace-pre-wrap text-muted">{line.text}</p>
+          <details key={line.id} className="group mb-2">
+            <summary><span className="flex items-center gap-1"><Chevron /><span>{label} <span className="text-muted">({line.text.length.toLocaleString('en-US')} characters)</span></span></span></summary>
+            <p className="mt-1 ml-2 border-l border-line pl-3 break-words whitespace-pre-wrap text-muted">{line.text}</p>
           </details>
         ) : (
-          <p key={line.id} className="mb-1.5 break-words whitespace-pre-wrap">{label} <span className={lineColor[line.kind]}>{line.text}</span></p>
+          <p key={line.id} className="mb-2 break-words whitespace-pre-wrap">{label} <span className={lineColor[line.kind]}>{line.text}</span></p>
         )
       })}
     </div>

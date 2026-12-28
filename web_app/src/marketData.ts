@@ -3,9 +3,18 @@ import type { UTCTimestamp } from 'lightweight-charts'
 export type Bar = { date: string; open: number; high: number; low: number; close: number }
 export type MinuteBar = Omit<Bar, 'date'> & { time: UTCTimestamp }
 export type Instrument = { ticker: string; mic: string | null }
+export const instrumentKey = ({ ticker, mic }: Instrument) => mic ? `${ticker}:${mic}` : ticker
+
+export function parseInstrument(value: string): Instrument | null {
+  const normalized = value.trim().toUpperCase()
+  if (!/^[A-Z0-9][A-Z0-9.-]{0,23}(:[A-Z0-9]{4})?$/.test(normalized)) return null
+  const [ticker, mic = null] = normalized.split(':')
+  return { ticker, mic }
+}
+
 export type Quote = {
   ticker: string; mic: string; name: string | null; exchange: string | null; currency: string
-  price: number; changePct: number | null; asOf: string; isMarketOpen: boolean
+  price: number; change: number | null; changePct: number | null; asOf: string; isMarketOpen: boolean
 }
 export type Stance = 'bullish' | 'bearish' | 'neutral'
 export type Article = { title: string; source: string; url: string; publishedAt: string | null }

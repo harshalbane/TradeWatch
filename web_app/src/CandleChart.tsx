@@ -20,8 +20,8 @@ export function CandleChart({ bars, ticker, intraday = false }: {
         background: { type: ColorType.Solid, color: color('panel') },
         textColor: color('muted'),
       },
-      grid: { vertLines: { color: color('line') }, horzLines: { color: color('line') } },
-      rightPriceScale: { borderColor: color('line') },
+      grid: { vertLines: { visible: false }, horzLines: { color: color('line') } },
+      rightPriceScale: { borderVisible: false },
       timeScale: { borderColor: color('line'), timeVisible: intraday },
     })
     const candles = chart.addSeries(CandlestickSeries, {
@@ -50,6 +50,6 @@ export function CandleChart({ bars, ticker, intraday = false }: {
 
   return (
     <div ref={container} role="img" aria-label={`${ticker} ${intraday ? '1-minute' : 'daily'} candlestick price chart`}
-      className="h-80 w-full md:h-[clamp(24rem,56vh,42rem)]" />
+      className="size-full" />
   )
 }

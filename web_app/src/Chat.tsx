@@ -1,5 +1,6 @@
 import { HubConnectionBuilder, type HubConnection, type ISubscription } from '@microsoft/signalr'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Button, Panel } from './ui'
 
 type Turn = { role: 'user' | 'assistant'; text: string }
 type Chunk = { text: string | null; error: string | null }
@@ -81,45 +82,30 @@ export function Chat({ ticker, mic }: { ticker: string; mic: string | null }) {
   const waiting = busy && turns.at(-1)?.role === 'user'
 
   return (
-    <section aria-labelledby="chat" className="mt-4 rounded-xl border border-line bg-panel xl:mt-6">
-      <div className="border-b border-line p-4 sm:px-5">
-        <h2 id="chat" className="font-semibold">Ask about {ticker}</h2>
-        <p className="mt-1 text-xs text-muted">Uses this page's price, charts, signals, stats and headlines. AI can be wrong.</p>
-      </div>
-      <div ref={log} role="log" aria-busy={busy} className="max-h-96 space-y-4 overflow-y-auto p-4 sm:px-5">
-        {turns.length === 0 && (
-          <div className="flex flex-wrap gap-2">
-            {suggestions.map(suggestion => (
-              <button key={suggestion} type="button" onClick={() => void ask(suggestion)}
-                className="rounded-full border border-line px-3 py-1.5 text-sm text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-up">
-                {suggestion}
-              </button>
-            ))}
-          </div>
-        )}
+    <Panel id="chat" title={`Ask about ${ticker}`} note="Answers use this page's price, charts, signals, stats and headlines">
+      {turns.length === 0 && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {suggestions.map(suggestion => <Button key={suggestion} onClick={() => void ask(suggestion)}>{suggestion}</Button>)}
+        </div>
+      )}
+      <div ref={log} role="log" aria-busy={busy} className="mt-4 max-h-96 space-y-4 overflow-y-auto empty:hidden">
         {turns.map((turn, index) => (
           <div key={index} className={turn.role === 'user' ? 'flex justify-end' : ''}>
-            <p className={`text-sm leading-relaxed break-words whitespace-pre-wrap ${turn.role === 'user' ? 'max-w-[85%] rounded-lg bg-line px-3 py-2' : 'max-w-prose'}`}>
+            <p className={`text-sm leading-relaxed break-words whitespace-pre-wrap ${turn.role === 'user' ? 'max-w-[85%] rounded-lg bg-raised px-3 py-2' : 'max-w-prose'}`}>
               <span className="sr-only">{turn.role === 'user' ? 'You: ' : 'Assistant: '}</span>{turn.text}
             </p>
           </div>
         ))}
-        {waiting && <p className="text-sm text-muted">Thinking...</p>}
+        {waiting && <p className="text-sm text-soft">Thinking...</p>}
         {error && <p role="alert" className="text-sm text-down">{error}</p>}
       </div>
-      <form onSubmit={submit} className="flex gap-2 border-t border-line p-4 sm:px-5">
+      <form onSubmit={submit} className="mt-4 flex gap-2">
         <label className="sr-only" htmlFor="chat-question">Your question</label>
-        <input id="chat-question" value={draft} maxLength={2000} autoComplete="off" placeholder={`Ask about ${ticker}...`}
+        <input id="chat-question" value={draft} maxLength={2000} autoComplete="off" placeholder="Your question"
           onChange={event => setDraft(event.target.value)}
-          className="min-w-0 flex-1 rounded-lg border border-line bg-page px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-up" />
-        {busy ? (
-          <button type="button" onClick={stop}
-            className="rounded-lg border border-line px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-up">Stop</button>
-        ) : (
-          <button type="submit" disabled={!draft.trim()}
-            className="rounded-lg bg-up px-4 py-2 text-sm font-semibold text-page hover:bg-up/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-up disabled:opacity-50">Ask</button>
-        )}
+          className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-page px-3 text-sm placeholder:text-muted" />
+        {busy ? <Button onClick={stop}>Stop</Button> : <Button type="submit" disabled={!draft.trim()}>Ask</Button>}
       </form>
-    </section>
+    </Panel>
   )
 }
