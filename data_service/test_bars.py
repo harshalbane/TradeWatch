@@ -70,7 +70,7 @@ class BarsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(stale.status_code, 404)
         self.assertEqual(stale.json()["detail"], "No stored bars in the requested period.")
         path.write_text("not parquet")
-        with self.assertLogs("data_service.main", level="ERROR"):
+        with self.assertLogs("data_service.stored", level="ERROR"):
             self.assertEqual((await self.client.get("/bars/ABC")).status_code, 503)
 
     async def test_computes_signals_from_stored_bars_without_fetching(self) -> None:
@@ -146,6 +146,41 @@ class BarsTests(unittest.IsolatedAsyncioTestCase):
 
             ticker.return_value.history.side_effect = YFPricesMissingError("NOPE", "")
             self.assertEqual((await self.client.post("/internal/history/NOPE")).status_code, 404)
+
+    async def test_news_reads_yahoos_nested_format_and_drops_unsafe_links(self) -> None:
+        def story(title: str, url: str) -> dict:
+            return {"content": {"title": title, "summary": "S", "pubDate": "2026-12-24T18:30:00Z",
+                                "provider": {"displayName": "Wire"}, "canonicalUrl": {"url": url}}}
+
+        with patch("analysis.news._yf_ticker") as ticker, patch.dict(os.environ, {"NEWS_API_KEY": "", "POLYGON_API_KEY": ""}):
+            ticker.return_value.news = [story("Good story", "https://example.com/a"), story("Bad link", "javascript:alert(1)")]
+            response = await self.client.get("/internal/news/ABC")
+        self.assertEqual(response.json(), [{
+            "title": "Good story", "summary": "S", "source": "Wire", "url": "https://example.com/a",
+            "publishedAt": "2026-12-24T13:30:00-05:00", "sentiment": "",
+        }])
+
+    async def test_stats_and_agents_use_stored_bars_and_tolerate_missing_company_data(self) -> None:
+        today = date.today()
+        write_bars(bar_file("ABC", "XNYS"), [
+            Bar(date=today - timedelta(days=59 - i), open=100 + i, high=102 + i, low=99 + i, close=101 + i, volume=1000)
+            for i in range(60)
+        ])
+        with patch("data_service.research.yf.Ticker") as ticker:
+            ticker.return_value.info = {"marketCap": 5e9, "trailingPE": "Infinity", "beta": None}
+            company = (await self.client.get("/internal/stats/ABC?mic=XNYS")).json()
+        self.assertEqual((company["marketCap"], company["pe"], company["beta"]), (5e9, None, None))
+        self.assertEqual((company["sma20"], company["sma200"], company["atr14"]), (150.5, None, 3))
+        self.assertEqual((company["week52High"], company["week52Low"], company["volume"]), (161, 99, 1000))
+
+        for known in (company, None):
+            response = await self.client.post("/internal/agents/ABC?mic=XNYS", json={
+                "price": 160, "changePct": None, "stats": known, "news": [],
+            })
+            self.assertEqual(response.status_code, 200)
+            board = response.json()
+            self.assertEqual((board["source"], len(board["agents"])), ("local", 10))
+            self.assertEqual(board["bullish"] + board["bearish"] + board["neutral"], 10)
 
     def test_rejects_provider_response_for_wrong_exchange(self) -> None:
         request = httpx.Request("GET", "https://api.twelvedata.com/time_series")

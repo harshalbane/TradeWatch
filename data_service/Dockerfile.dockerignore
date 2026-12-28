@@ -4,6 +4,13 @@
 !data_service/bars.py
 !data_service/ingest.py
 !data_service/main.py
+!data_service/research.py
+!data_service/stored.py
 !data_service/yahoo.py
 !analysis/
+!analysis/agent_positions.py
+!analysis/news.py
 !analysis/pattern_detector.py
+!data/
+!data/stocks.py
+!time_utils.py

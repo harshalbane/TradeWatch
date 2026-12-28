@@ -112,7 +112,7 @@ exchange, and period. Signals reuse the desktop indicator calculations on stored
 bars; `currentPrice` is the latest stored close, not a live quote. At least 20
 bars in the requested period are required for signals.
 Bars and signals never contact a market-data provider or need an API key; they only
-read stored bars. MiroFish orchestration isn't wired in yet. To see the OpenAPI
+read stored bars. To see the OpenAPI
 document, start with `ASPNETCORE_ENVIRONMENT=Development` and open `/openapi/v1.json`.
 
 The dashboard does not require an API key. Twelve Data is only used by the
@@ -127,7 +127,13 @@ one. For each ticker the worker:
   is open, then stops asking once the closing candles have settled;
 - downloads two years of daily bars once per completed session, which Python
   writes to `market-bars/` for the 3-month chart and signals. This replaces any
-  manually imported file for the same ticker and exchange.
+  manually imported file for the same ticker and exchange;
+- checks news and company stats about every 15 minutes, then scores the agent
+  positions from them.
+
+News comes from Yahoo. Set `NEWS_API_KEY` or `POLYGON_API_KEY` for the Python
+service to add those sources. The agent positions are the desktop app's ten
+rule-based personas, not AI; MiroFish isn't connected yet.
 
 While a dashboard is watching a ticker, you can inspect its latest quote:
 
@@ -171,8 +177,8 @@ Run `npm run build` in the web app directory for a production bundle.
 ### TradeWatch 1.1: AI chat (optional)
 
 The dashboard's **Ask about** panel answers questions about the current ticker from
-its latest price, stored daily candles, and technical signals. It doesn't read news
-yet. The C# service works with Google Gemini and any OpenAI-compatible API, such as
+its latest price, stored daily candles, technical signals, company stats, and recent
+headlines. The C# service works with Google Gemini and any OpenAI-compatible API, such as
 Azure OpenAI or a local Ollama server. Everything else works without it.
 
 Save the settings once with .NET User Secrets, which keeps them outside the

@@ -15,13 +15,15 @@ builder.Services.AddHttpClient<DataServiceClient>(client =>
     client.BaseAddress = baseAddress;
     client.Timeout = TimeSpan.FromSeconds(5);
 });
-builder.Services.AddHttpClient("Intraday", client =>
+builder.Services.AddHttpClient(DataServiceHttp.ClientName, client =>
 {
     client.BaseAddress = baseAddress;
     client.Timeout = TimeSpan.FromSeconds(12);
 });
 builder.Services.AddHybridCache();
 builder.Services.AddTransient<IMarketData, CachedMarketData>();
+builder.Services.AddSingleton<IAgentSource, LocalAgents>();
+builder.Services.AddSingleton<TickerResearch>();
 builder.Services.AddSingleton<QuotePoller>();
 builder.Services.AddHostedService(services => services.GetRequiredService<QuotePoller>());
 builder.Services.AddSingleton<ILiveQuotes>(services => services.GetRequiredService<QuotePoller>());

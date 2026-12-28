@@ -65,6 +65,22 @@ public class QuotePollerTests
         await host.Poller.StopAsync(default);
     }
 
+    [Fact]
+    public async Task OneFailedSourceDoesNotHideTheRestOfTheResearch()
+    {
+        using var host = new Harness { NewsDown = true };
+        host.Poller.Watch("tab-a", new("AAA", null));
+        await host.Poller.StartAsync(default);
+
+        Research? research;
+        while ((research = (await host.NextUpdate()).Snapshot.Research) is null) { }
+
+        Assert.Equal((5e9, "bullish"), (research.Stats?.MarketCap, research.Agents?.Consensus));
+        Assert.Null(research.News);
+        Assert.Equal("News is down.", research.Error);
+        await host.Poller.StopAsync(default);
+    }
+
     private static (string, string?, decimal?) Key(MarketSnapshot snapshot) => (snapshot.Ticker, snapshot.Mic, snapshot.Quote?.Price);
 
     private sealed class Harness : HttpMessageHandler, IHttpClientFactory, IHubContext<QuoteHub, IQuoteUpdates>, IHubClients<IQuoteUpdates>
@@ -80,10 +96,12 @@ public class QuotePollerTests
             var collection = new ServiceCollection();
             collection.AddHybridCache();
             services = collection.BuildServiceProvider();
-            Poller = new(this, services.GetRequiredService<HybridCache>(), this, NullLogger<QuotePoller>.Instance);
+            Poller = new(this, services.GetRequiredService<HybridCache>(),
+                new(this, new LocalAgents(this), NullLogger<TickerResearch>.Instance), this, NullLogger<QuotePoller>.Instance);
         }
 
         public QuotePoller Poller { get; }
+        public bool NewsDown { get; init; }
         public System.Collections.Concurrent.ConcurrentQueue<string> Requests { get; } = new();
 
         public async Task<(IReadOnlyList<string> Connections, MarketSnapshot Snapshot)> NextUpdate() =>
@@ -99,6 +117,10 @@ public class QuotePollerTests
             {
                 "/internal/us-market-session" => new { sessionDate = "2026-12-24", completedSession = "2026-12-24", isMarketOpen = false, isSettled = true },
                 _ when status != HttpStatusCode.OK => new { detail = "Yahoo has no data." },
+                _ when path.Contains("news") && NewsDown => new { detail = "News is down." },
+                _ when path.Contains("news") => new[] { new { title = "Story", summary = "", source = "Wire", url = "https://example.com", publishedAt = (string?)null, sentiment = "" } },
+                _ when path.Contains("stats") => new CompanyStats("Tech", null, 5e9, null, null, null, null, null, null, null, 10, null, null, null, null, null),
+                _ when path.Contains("agents") => new AgentBoard("local", "bullish", 60, 1, 0, 0, "", [new("Trend", "", "", "bullish", 60, "", "")]),
                 _ when path.Contains("history") => new { mic = "XNYS", through = "2026-12-24" },
                 _ => new
                 {
@@ -106,7 +128,9 @@ public class QuotePollerTests
                     candles = new[] { new { time = 1798135140, open = 10, high = 12, low = 9, close = 11 } },
                 },
             };
-            return Task.FromResult(new HttpResponseMessage(path.EndsWith("us-market-session") ? HttpStatusCode.OK : status)
+            var code = path.EndsWith("us-market-session") ? HttpStatusCode.OK
+                : NewsDown && path.Contains("news") ? HttpStatusCode.BadGateway : status;
+            return Task.FromResult(new HttpResponseMessage(code)
             {
                 Content = JsonContent.Create(body),
             });

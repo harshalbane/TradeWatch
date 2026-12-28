@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { CandleChart } from './CandleChart'
 import { Chat } from './Chat'
 import { getMarketData, type Instrument, type MarketData, type MarketSnapshot } from './marketData'
+import { Research, StatsStrip } from './Research'
 import { useMarketFeed } from './useMarketFeed'
 
 type Resource<T> = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T }
@@ -151,6 +152,7 @@ function Dashboard({ instrument }: { instrument: Instrument }) {
         </div>
       </section>
 
+      {snapshot?.research?.stats && <StatsStrip stats={snapshot.research.stats} />}
       <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(15rem,30%)] xl:gap-6">
         <section aria-labelledby="history" className="min-w-0 rounded-xl border border-line bg-panel">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line p-4 sm:px-5">
@@ -218,6 +220,7 @@ function Dashboard({ instrument }: { instrument: Instrument }) {
           ) : <ResourceMessage result={signals} label="Signals" />}
         </section>
       </div>
+      <Research snapshot={snapshot} />
       <Chat ticker={ticker} mic={snapshot?.mic ?? instrument.mic} />
     </>
   )

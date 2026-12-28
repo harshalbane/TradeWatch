@@ -155,6 +155,22 @@ def _build_newsapi_query(ticker: str, company_name: str) -> str:
     return " OR ".join(parts)
 
 
+def _flatten_yahoo_item(item: dict) -> dict:
+    """Yahoo now nests each story under "content"; map it back to the older flat fields."""
+    content = item.get("content")
+    if not isinstance(content, dict):
+        return item
+    link = content.get("canonicalUrl") or content.get("clickThroughUrl") or {}
+    return {
+        "title": content.get("title") or "",
+        "summary": content.get("summary") or content.get("description") or "",
+        "providerPublishTime": content.get("pubDate") or content.get("displayTime"),
+        "publisher": (content.get("provider") or {}).get("displayName") or "Yahoo Finance",
+        "link": link.get("url") or "",
+        "thumbnail": content.get("thumbnail") or {},
+    }
+
+
 def fetch_yfinance_news(ticker: str) -> list[dict]:
     """
     Fetch news from yfinance's built-in news feed.
@@ -166,7 +182,7 @@ def fetch_yfinance_news(ticker: str) -> list[dict]:
         with contextlib.redirect_stderr(io.StringIO()):
             raw_news = t.news or []
         results = []
-        for item in raw_news[:20]:
+        for item in map(_flatten_yahoo_item, raw_news[:20]):
             url = item.get("link", "")
             results.append({
                 "title":     item.get("title", ""),

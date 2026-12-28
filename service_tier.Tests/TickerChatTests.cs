@@ -20,6 +20,7 @@ public class TickerChatTests
         Assert.Equal("Looks fine.", string.Concat(chunks.Select(chunk => chunk.Text)));
         var system = model.Requests.Single()[0].Text;
         Assert.Contains("12.34 USD at 2026-12-24 18:00 UTC. The market is closed", system);
+        Assert.Contains("- 2026-12-23 09:00 UTC, Wire: Example wins contract", system);
         Assert.Contains("- MACD Bullish Cross (bullish): MACD 1 > 0", system);
     }
 
@@ -89,6 +90,10 @@ public class TickerChatTests
     {
         public QuoteResponse GetLatest(QuoteInstrument instrument) => new("ABC", "XNYS", "Example", "NYSE", "USD", 12.34m,
             12m, 0.34m, 2.83m, new(2026, 12, 24, 18, 0, 0, TimeSpan.Zero), false, DateTimeOffset.UtcNow);
+
+        public Research GetResearch(QuoteInstrument instrument) => new(null,
+            [new("Example wins contract", "", "Wire", "https://example.com", new(2026, 12, 23, 9, 0, 0, TimeSpan.Zero), "")],
+            null, DateTimeOffset.UtcNow, null);
     }
 
     private sealed class FakeData : IMarketData

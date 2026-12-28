@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.SignalR;
@@ -23,7 +22,7 @@ public sealed record HistoryStatus(bool Checked, DateOnly? Through, string? Erro
 
 /// <summary>Everything the worker knows about a watched ticker. Mic is null until the exchange is known.</summary>
 public sealed record MarketSnapshot(string Ticker, string? Mic, QuoteResponse? Quote, IntradaySession? Intraday,
-    HistoryStatus History, string? Error);
+    HistoryStatus History, Research? Research, string? Error);
 
 /// <summary>A requested ticker. A null Mic means the exchange should be detected.</summary>
 internal sealed record QuoteInstrument(string Ticker, string? Mic)
@@ -43,9 +42,12 @@ internal interface ILiveQuotes
 {
     /// <summary>Returns a recently checked price, or null if nobody is watching the ticker.</summary>
     QuoteResponse? GetLatest(QuoteInstrument instrument);
+
+    /// <summary>Returns the ticker's news, figures and agent positions, or null if they haven't loaded.</summary>
+    Research? GetResearch(QuoteInstrument instrument);
 }
 
-internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
+internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache, TickerResearch research,
     IHubContext<QuoteHub, IQuoteUpdates> hub, ILogger<QuotePoller> logger)
     : BackgroundService, ILiveQuotes
 {
@@ -53,15 +55,15 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
         string Currency, decimal? PrevClose, MinuteCandle[] Candles);
     private sealed record StoredHistory(string Mic, DateOnly? Through);
     private sealed record MarketSession(DateOnly SessionDate, DateOnly CompletedSession, bool IsMarketOpen, bool IsSettled);
-    private sealed class DataServiceException(string message) : Exception(message);
 
     private sealed class Feed(QuoteInstrument instrument)
     {
         public QuoteInstrument Instrument { get; } = instrument;
         public MarketSnapshot Snapshot { get; set; } =
-            new(instrument.Ticker, instrument.Mic, null, null, new(false, null, null), null);
+            new(instrument.Ticker, instrument.Mic, null, null, new(false, null, null), null, null);
         public DateTimeOffset NextDue { get; set; }
         public DateTimeOffset HistoryCheckedAt { get; set; }
+        public DateTimeOffset ResearchDue { get; set; }
         /// <summary>The session whose closing candles are final, so Yahoo needn't be asked again.</summary>
         public DateOnly? FinalSession { get; set; }
     }
@@ -70,11 +72,7 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
     private static readonly TimeSpan Spacing = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(5);
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        RespectRequiredConstructorParameters = true,
-        RespectNullableAnnotations = true,
-    };
+    private static readonly TimeSpan ResearchInterval = TimeSpan.FromMinutes(15);
 
     private readonly object gate = new();
     private readonly Channel<bool> changes = Channel.CreateBounded<bool>(1);
@@ -124,6 +122,17 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
 
     public QuoteResponse? GetLatest(QuoteInstrument instrument) => GetQuote(instrument).Quote;
 
+    public Research? GetResearch(QuoteInstrument instrument)
+    {
+        lock (gate)
+        {
+            return watchers.Values.Select(watched => feeds[watched].Snapshot)
+                .Where(snapshot => snapshot.Ticker == instrument.Ticker
+                    && (instrument.Mic is null || snapshot.Mic == instrument.Mic))
+                .Select(snapshot => snapshot.Research).OfType<Research>().MaxBy(found => found.CheckedAt);
+        }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -168,10 +177,10 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
 
     private async Task RefreshAll(Feed[] due, CancellationToken stoppingToken)
     {
-        using var client = clients.CreateClient("Intraday");
-        var (market, marketError) = await Try(
-            () => Send<MarketSession>(client, HttpMethod.Get, "internal/us-market-session", stoppingToken),
-            "the US market session", stoppingToken);
+        using var client = clients.CreateClient(DataServiceHttp.ClientName);
+        var (market, marketError) = await DataServiceHttp.TryAsync(
+            () => client.SendAsync<MarketSession>(HttpMethod.Get, "internal/us-market-session", stoppingToken),
+            "the US market session", logger, stoppingToken);
 
         foreach (var feed in due)
         {
@@ -183,6 +192,7 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
             {
                 await RefreshQuote(client, feed, market, stoppingToken);
                 await RefreshHistory(client, feed, market, stoppingToken);
+                await RefreshResearch(feed, stoppingToken);
             }
             lock (gate)
             {
@@ -204,9 +214,9 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
             return;
         }
 
-        var (session, error) = await Try(
-            () => Send<MinuteSession>(client, HttpMethod.Get, Path("intraday", feed.Instrument), stoppingToken),
-            feed.Instrument.Ticker, stoppingToken);
+        var (session, error) = await DataServiceHttp.TryAsync(
+            () => client.SendAsync<MinuteSession>(HttpMethod.Get, Path("intraday", feed.Instrument), stoppingToken),
+            feed.Instrument.Ticker, logger, stoppingToken);
         if (session is null || session.Candles.Length == 0)
         {
             // Keep the last good price; its own timestamp shows how old it is.
@@ -240,9 +250,9 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
         if (feed.Snapshot.History.Through >= market.CompletedSession || now - feed.HistoryCheckedAt < RetryInterval) return;
         feed.HistoryCheckedAt = now;
 
-        var (stored, error) = await Try(
-            () => Send<StoredHistory>(client, HttpMethod.Post, Path("history", feed.Instrument), stoppingToken),
-            $"{feed.Instrument.Ticker} daily history", stoppingToken);
+        var (stored, error) = await DataServiceHttp.TryAsync(
+            () => client.SendAsync<StoredHistory>(HttpMethod.Post, Path("history", feed.Instrument), stoppingToken),
+            $"{feed.Instrument.Ticker} daily history", logger, stoppingToken);
         if (stored?.Through is not null)
         {
             await cache.RemoveByTagAsync(CachedMarketData.Tag(feed.Instrument.Ticker, stored.Mic), stoppingToken);
@@ -256,6 +266,14 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
             Mic = feed.Snapshot.Mic ?? stored?.Mic,
             History = new(true, stored?.Through ?? feed.Snapshot.History.Through, error),
         });
+    }
+
+    private async Task RefreshResearch(Feed feed, CancellationToken stoppingToken)
+    {
+        if (feed.Snapshot.Quote is not { } quote || DateTimeOffset.UtcNow < feed.ResearchDue) return;
+        var result = await research.RefreshAsync(quote, feed.Snapshot.Research, stoppingToken);
+        feed.ResearchDue = result.CheckedAt + (result.Error is null ? ResearchInterval : RetryInterval);
+        await Publish(feed, feed.Snapshot with { Research = result });
     }
 
     private async Task Publish(Feed feed, MarketSnapshot snapshot)
@@ -276,47 +294,4 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
 
     private static string Path(string resource, QuoteInstrument instrument) =>
         $"internal/{resource}/{instrument.Ticker}" + (instrument.Mic is null ? "" : $"?mic={instrument.Mic}");
-
-    private static async Task<T> Send<T>(HttpClient client, HttpMethod method, string path, CancellationToken token)
-    {
-        using var request = new HttpRequestMessage(method, path);
-        using var response = await client.SendAsync(request, token);
-        if (response.IsSuccessStatusCode)
-        {
-            return await response.Content.ReadFromJsonAsync<T>(JsonOptions, token)
-                ?? throw new JsonException("The data service returned a null response.");
-        }
-        string? detail = null;
-        if (response.Content.Headers.ContentType?.MediaType == "application/json")
-        {
-            var body = await response.Content.ReadFromJsonAsync<JsonElement>(token);
-            if (body.ValueKind == JsonValueKind.Object && body.TryGetProperty("detail", out var value)
-                && value.ValueKind == JsonValueKind.String)
-            {
-                detail = value.GetString();
-            }
-        }
-        throw new DataServiceException(detail ?? $"The data service failed ({(int)response.StatusCode}).");
-    }
-
-    private async Task<(T? Result, string? Error)> Try<T>(Func<Task<T>> load, string subject,
-        CancellationToken stoppingToken) where T : class
-    {
-        try
-        {
-            return (await load(), null);
-        }
-        catch (Exception ex) when (ex is DataServiceException or HttpRequestException or JsonException
-            || ex is OperationCanceledException && !stoppingToken.IsCancellationRequested)
-        {
-            logger.LogWarning("Could not refresh {Subject}: {Reason}", subject, ex.Message);
-            return (null, ex switch
-            {
-                DataServiceException => ex.Message,
-                OperationCanceledException => "Yahoo took too long to respond.",
-                JsonException => "The data service returned an unexpected response.",
-                _ => "The Python data service isn't reachable.",
-            });
-        }
-    }
 }

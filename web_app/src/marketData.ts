@@ -7,10 +7,19 @@ export type Quote = {
   ticker: string; mic: string; name: string | null; exchange: string | null; currency: string
   price: number; changePct: number | null; asOf: string; isMarketOpen: boolean
 }
+export type Stance = 'bullish' | 'bearish' | 'neutral'
+export type Article = { title: string; source: string; url: string; publishedAt: string | null }
+export type CompanyStats = Record<
+  'marketCap' | 'pe' | 'eps' | 'beta' | 'averageVolume' | 'sma50' | 'sma200' | 'week52High' | 'week52Low', number | null>
+export type AgentBoard = {
+  source: 'local' | 'mirofish'; consensus: Stance; bullish: number; bearish: number; neutral: number
+  agents: { name: string; horizon: string; stance: Stance; confidence: number; reason: string; playbook: string }[]
+}
 export type MarketSnapshot = {
   ticker: string; mic: string | null; quote: Quote | null
   intraday: { sessionDate: string; candles: MinuteBar[] } | null
   history: { checked: boolean; through: string | null; error: string | null }
+  research: { stats: CompanyStats | null; news: Article[] | null; agents: AgentBoard | null; error: string | null } | null
   error: string | null
 }
 export type Signals = {

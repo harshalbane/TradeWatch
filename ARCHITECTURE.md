@@ -318,6 +318,10 @@ is doing, and never draw more than the screen can show.**
    candles serve the headline price and Today view, stay in memory, and are not
    used for signals or MiroFish. Once the close has settled they are reused.
    Daily bars are refreshed once per completed session and stored in Parquet.
+   News, company figures and agent positions refresh about every 15 minutes in the
+   same loop. C# loads news and figures in parallel, then passes them to
+   `IAgentSource`. Python's rule-based personas implement it today; the MiroFish
+   client will be a second implementation with those personas as its fallback.
 6. GitHub Actions CI — C#, Python, frontend
 7. Tests
 8. Schedule and expand the bulk loader; finish migrating legacy desktop data paths

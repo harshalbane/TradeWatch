@@ -5,7 +5,7 @@ type Turn = { role: 'user' | 'assistant'; text: string }
 type Chunk = { text: string | null; error: string | null }
 
 const maxTurns = 16
-const suggestions = ['Summarize this chart', 'What are the key levels?', 'Which signals disagree?']
+const suggestions = ['Summarize this chart', 'What are the key levels?', 'What could be moving it?']
 
 export function Chat({ ticker, mic }: { ticker: string; mic: string | null }) {
   const [turns, setTurns] = useState<Turn[]>([])
@@ -84,7 +84,7 @@ export function Chat({ ticker, mic }: { ticker: string; mic: string | null }) {
     <section aria-labelledby="chat" className="mt-4 rounded-xl border border-line bg-panel xl:mt-6">
       <div className="border-b border-line p-4 sm:px-5">
         <h2 id="chat" className="font-semibold">Ask about {ticker}</h2>
-        <p className="mt-1 text-xs text-muted">Uses this page's price, daily candles and signals. No news yet. AI can be wrong.</p>
+        <p className="mt-1 text-xs text-muted">Uses this page's price, charts, signals, stats and headlines. AI can be wrong.</p>
       </div>
       <div ref={log} role="log" aria-busy={busy} className="max-h-96 space-y-4 overflow-y-auto p-4 sm:px-5">
         {turns.length === 0 && (
