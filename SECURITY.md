@@ -35,6 +35,11 @@ If any real secret appears in output:
 2. Rotate the credential
 3. Rewrite git history if it was committed
 
+## Running It Safely
+
+TradeWatch is made for one person per copy and has no login. Don't put it on the public internet
+without one: anyone who can open it can spend your AI credits and read the posts you paste.
+
 ## Hardening Recommendations
 
 - Use least-privilege API keys

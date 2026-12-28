@@ -138,6 +138,12 @@ Code on the Mac, point services at the ThinkPad's MagicDNS name
 
 ## Constraints — do not violate
 
+- **One person per copy.** Everyone runs their own instance with their own keys. There is no login,
+  and people sharing a copy would share AI credits, runs and pasted posts. A hosted copy, such as a
+  private demo, must sit behind a login that only lets its owner and invited people in, with a
+  spending cap set at the AI provider. Only the web tier may be reachable; the data service stays internal.
+- **Services answer only to known host names.** Set `AllowedHosts` (C#), `AllowedOrigins__0` (C#) and
+  `TRADEWATCH_ALLOWED_HOSTS` (Python) when a service runs under another name.
 - **No market data fetches on the request path.** `/bars`, `/signals` and `/quote` only
   read stored or cached data. The C# background worker does all fetching, for the
   tickers open dashboards are watching, and asks Python to store completed daily

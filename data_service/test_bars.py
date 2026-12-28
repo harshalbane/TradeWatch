@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import unittest
 from datetime import date, datetime, timedelta, timezone
@@ -6,8 +8,10 @@ from unittest.mock import patch
 
 import httpx
 import pandas as pd
+import requests
 from yfinance.exceptions import YFPricesMissingError, YFRateLimitError
 
+from analysis import news
 from data_service.bars import Bar, bar_file, write_bars
 from data_service.ingest import fetch_twelve_data_bars
 from data_service.main import app
@@ -36,7 +40,7 @@ class BarsTests(unittest.IsolatedAsyncioTestCase):
         bar_dir = self.enterContext(TemporaryDirectory())
         self.enterContext(patch.dict(os.environ, {"TRADEWATCH_BAR_DIR": bar_dir}))
         self.client = await self.enterAsyncContext(
-            httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver")
+            httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost")
         )
 
     async def test_serves_only_requested_market_and_period_in_date_order(self) -> None:
@@ -160,6 +164,28 @@ class BarsTests(unittest.IsolatedAsyncioTestCase):
             "title": "Good story", "summary": "S", "source": "Wire", "url": "https://example.com/a",
             "publishedAt": "2026-12-24T13:30:00-05:00", "sentiment": "",
         }])
+
+    async def test_refuses_requests_addressed_to_another_domain(self) -> None:
+        self.assertEqual((await self.client.get("/health")).status_code, 200)
+        self.assertEqual((await self.client.get("/health", headers={"Host": "evil.example"})).status_code, 400)
+
+    def test_news_keys_stay_out_of_urls_and_logs(self) -> None:
+        for name, fetch in (("NEWS_API_KEY", news.fetch_newsapi_news), ("POLYGON_API_KEY", news.fetch_polygon_news)):
+            sent = []
+
+            def send(session, request, **kwargs):
+                sent.append(request)
+                response = requests.Response()
+                response.status_code, response.url = 500, request.url
+                return response
+
+            log = io.StringIO()
+            with self.subTest(name), patch.dict(os.environ, {name: "SECRET"}), \
+                    patch("requests.Session.send", autospec=True, side_effect=send), contextlib.redirect_stdout(log):
+                self.assertEqual(fetch("ABC"), [])
+            self.assertNotIn("SECRET", sent[0].url + log.getvalue())
+            self.assertIn("SECRET", str(sent[0].headers))
+            self.assertIn("HTTP 500", log.getvalue())
 
     async def test_stats_and_agents_use_stored_bars_and_tolerate_missing_company_data(self) -> None:
         today = date.today()

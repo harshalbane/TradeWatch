@@ -94,6 +94,8 @@ All optional. Set them in your shell before running `dev.sh`.
 | `POLYGON_API_KEY` | Adds headlines and sentiment from [Polygon](https://polygon.io/) |
 | `TRADEWATCH_BAR_DIR` | Where daily bars are stored (default `market-bars/`) |
 | `AllowedOrigins__0` | The dashboard's address, if it isn't `localhost:5173` |
+| `AllowedHosts` | Names the C# service answers to, separated by `;` (default `localhost;127.0.0.1`) |
+| `TRADEWATCH_ALLOWED_HOSTS` | Names the Python service answers to, separated by `,` (default `localhost,127.0.0.1`) |
 
 ## Architecture
 
@@ -171,7 +173,7 @@ Contributions are welcome, from bug reports to new features.
 - [x] AI day trader that reads StockTwits
 - [ ] Posts from X without pasting them (its API is paid)
 - [ ] Saved history of agent positions
-- [ ] Automatic checks on GitHub
+- [x] Automatic checks on GitHub
 - [ ] [MiroFish](https://github.com/nikmcfly/MiroFish-Offline) agent simulation
 - [ ] Cloud hosting
 
@@ -189,8 +191,13 @@ Contributions are welcome, from bug reports to new features.
 
 ## Security
 
-Never commit API keys. To report a vulnerability, follow [SECURITY.md](SECURITY.md) instead of
+TradeWatch is made for one person per copy and has no login, so don't put it on the public internet
+without adding one. Never commit API keys. To report a vulnerability, follow [SECURITY.md](SECURITY.md) instead of
 opening a public issue.
+
+## License
+
+TradeWatch is released under the [MIT License](LICENSE).
 
 ## Acknowledgements
 

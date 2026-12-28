@@ -203,6 +203,12 @@ def fetch_yfinance_news(ticker: str) -> list[dict]:
         return []
 
 
+def _reason(error: Exception) -> str:
+    """Describe a failed request without its URL or message, which could hold private details."""
+    status = getattr(getattr(error, "response", None), "status_code", None)
+    return f"HTTP {status}" if status else type(error).__name__
+
+
 def fetch_newsapi_news(ticker: str, company_name: str = "") -> list[dict]:
     """
     Fetch news from NewsAPI.org using a smarter query string.
@@ -224,8 +230,8 @@ def fetch_newsapi_news(ticker: str, company_name: str = "") -> list[dict]:
                 "sortBy":   "relevancy",   # relevancy > publishedAt for quality
                 "language": "en",
                 "pageSize": 30,
-                "apiKey":   api_key,
             },
+            headers={"X-Api-Key": api_key},
             timeout=10,
         )
         if resp.status_code in (426, 429, 401, 403):
@@ -251,7 +257,7 @@ def fetch_newsapi_news(ticker: str, company_name: str = "") -> list[dict]:
             })
         return results
     except Exception as e:
-        print(f"[News/NewsAPI] Error: {e}")
+        print(f"[News/NewsAPI] Failed: {_reason(e)}")
         return []
 
 
@@ -273,8 +279,8 @@ def fetch_polygon_news(ticker: str) -> list[dict]:
                 "limit":   25,
                 "sort":    "published_utc",
                 "order":   "desc",
-                "apiKey":  api_key,
             },
+            headers={"Authorization": f"Bearer {api_key}"},
             timeout=10,
         )
         resp.raise_for_status()
@@ -309,7 +315,7 @@ def fetch_polygon_news(ticker: str) -> list[dict]:
             })
         return results
     except Exception as e:
-        print(f"[News/Polygon] Error: {e}")
+        print(f"[News/Polygon] Failed: {_reason(e)}")
         return []
 
 

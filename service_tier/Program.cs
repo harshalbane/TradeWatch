@@ -1,6 +1,8 @@
 using TradeWatch.Service;
 
 var builder = WebApplication.CreateBuilder(args);
+// Without this, a website could point its own domain at this computer and use the service from your browser.
+builder.Configuration["AllowedHosts"] ??= "localhost;127.0.0.1";
 var configuredAddress = builder.Configuration["DataService:BaseUrl"] ?? "http://127.0.0.1:8000";
 if (!Uri.TryCreate(configuredAddress.TrimEnd('/') + "/", UriKind.Absolute, out var baseAddress)
     || baseAddress.Scheme is not ("http" or "https")

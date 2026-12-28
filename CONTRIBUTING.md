@@ -45,6 +45,9 @@ uv run --no-project --python 3.13 --with requests \
 (cd web_app && npm run build && npm run lint)
 ```
 
+GitHub runs the same checks on every push and pull request. See
+[checks.yml](.github/workflows/checks.yml).
+
 The tests don't call Yahoo, StockTwits or an AI provider, so they need no keys. The web app has no automated tests
 yet, so try interface changes in a browser at phone and desktop widths.
 
