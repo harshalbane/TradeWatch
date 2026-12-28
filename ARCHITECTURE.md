@@ -142,6 +142,9 @@ if someone asks to go deeper.
 - One `BackgroundService` poll loop, not several uncoordinated timers
 - SignalR hub pushing updates to clients
 - AI provider abstraction (Anthropic, Azure OpenAI) behind one interface, DI-registered
+  - The interface is `IChatClient` from `Microsoft.Extensions.AI`. Gemini uses
+    Google's client; Azure OpenAI and Ollama share the OpenAI one. Anthropic is not wired up yet
+  - Chat streams over SignalR (`/hubs/chat`). Its tools read stored bars and signals only
 - MCP client via the official `ModelContextProtocol` SDK
 - MiroFish HTTP client
 - History and agent positions in SQLite via EF Core

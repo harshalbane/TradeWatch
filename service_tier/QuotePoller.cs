@@ -38,9 +38,16 @@ internal sealed record QuoteInstrument(string Ticker, string? Mic)
     }
 }
 
+/// <summary>Reads the latest prices held by the background worker.</summary>
+internal interface ILiveQuotes
+{
+    /// <summary>Returns a recently checked price, or null if nobody is watching the ticker.</summary>
+    QuoteResponse? GetLatest(QuoteInstrument instrument);
+}
+
 internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
     IHubContext<QuoteHub, IQuoteUpdates> hub, ILogger<QuotePoller> logger)
-    : BackgroundService
+    : BackgroundService, ILiveQuotes
 {
     private sealed record MinuteSession(string Mic, string? Name, string? Exchange, DateOnly SessionDate,
         string Currency, decimal? PrevClose, MinuteCandle[] Candles);
@@ -114,6 +121,8 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
                 quote is not null && DateTimeOffset.UtcNow - quote.CheckedAt <= TimeSpan.FromMinutes(6) ? quote : null);
         }
     }
+
+    public QuoteResponse? GetLatest(QuoteInstrument instrument) => GetQuote(instrument).Quote;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

@@ -25,6 +25,8 @@ history_mirofish_cache.json
 /market-bars/
 /service_tier/bin/
 /service_tier/obj/
+/service_tier.Tests/bin/
+/service_tier.Tests/obj/
 
 # -----------------------------
 # Local tooling and temp folders

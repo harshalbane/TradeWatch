@@ -168,6 +168,44 @@ its date. OTC, crypto, and non-US listings aren't supported for live data.
 Updates arrive over SignalR, and the page reconnects by itself after a restart.
 Run `npm run build` in the web app directory for a production bundle.
 
+### TradeWatch 1.1: AI chat (optional)
+
+The dashboard's **Ask about** panel answers questions about the current ticker from
+its latest price, stored daily candles, and technical signals. It doesn't read news
+yet. The C# service works with Google Gemini and any OpenAI-compatible API, such as
+Azure OpenAI or a local Ollama server. Everything else works without it.
+
+Save the settings once with .NET User Secrets, which keeps them outside the
+repository. On macOS with zsh, from the repository root:
+
+```zsh
+dotnet user-secrets set Ai:Endpoint "https://generativelanguage.googleapis.com/v1beta/openai" --project service_tier
+dotnet user-secrets set Ai:Model "gemini-3.5-flash-lite" --project service_tier
+read -rs 'key?Paste your API key: ' && printf '{"Ai:ApiKey":"%s"}' "$key" | dotnet user-secrets set --project service_tier; unset key
+```
+
+| Provider | `Ai:Endpoint` | `Ai:Model` |
+|---|---|---|
+| Google Gemini | as above | a Gemini model name |
+| Azure OpenAI | `https://YOUR-RESOURCE.openai.azure.com` | your deployment name |
+| Ollama | `http://localhost:11434/v1` | a pulled model that supports tools; no key needed |
+
+Restart `dev.sh` after changing settings.
+
+Hosted providers may charge per question or limit free use. Each question sends the ticker, its data, and
+up to 16 messages of the conversation to the provider. Stopping an answer cancels the
+request. Only pages on `localhost:5173` can open live connections; set
+`AllowedOrigins__0` if you serve the dashboard elsewhere.
+
+### TradeWatch 1.1: tests
+
+```sh
+dotnet test service_tier.Tests
+uv run --no-project --python 3.13 --with-requirements data_service/requirements.txt \
+  python -m unittest data_service.test_bars
+(cd web_app && npm run build && npm run lint)
+```
+
 ## 3. Core Integrations
 
 ### 3.1 Yahoo Finance (primary market source)

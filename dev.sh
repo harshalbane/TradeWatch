@@ -78,7 +78,8 @@ start Python uv run --no-project --python 3.13 --with-requirements data_service/
   python -m uvicorn data_service.main:app --host 127.0.0.1 --port 8000
 wait_for_http http://127.0.0.1:8000/health
 
-start C# env DataService__BaseUrl=http://127.0.0.1:8000 \
+# Development mode loads .NET User Secrets, where the optional AI settings live.
+start C# env ASPNETCORE_ENVIRONMENT=Development DataService__BaseUrl=http://127.0.0.1:8000 \
   dotnet service_tier/bin/Debug/net10.0/TradeWatch.Service.dll --urls http://127.0.0.1:5080
 wait_for_http http://127.0.0.1:5080/health
 

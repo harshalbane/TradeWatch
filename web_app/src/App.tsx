@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { CandleChart } from './CandleChart'
+import { Chat } from './Chat'
 import { getMarketData, type Instrument, type MarketData, type MarketSnapshot } from './marketData'
 import { useMarketFeed } from './useMarketFeed'
 
@@ -217,6 +218,7 @@ function Dashboard({ instrument }: { instrument: Instrument }) {
           ) : <ResourceMessage result={signals} label="Signals" />}
         </section>
       </div>
+      <Chat ticker={ticker} mic={snapshot?.mic ?? instrument.mic} />
     </>
   )
 }
