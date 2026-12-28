@@ -120,7 +120,7 @@ public class QuotePollerTests
                 _ when path.Contains("news") && NewsDown => new { detail = "News is down." },
                 _ when path.Contains("news") => new[] { new { title = "Story", summary = "", source = "Wire", url = "https://example.com", publishedAt = (string?)null, sentiment = "" } },
                 _ when path.Contains("stats") => new CompanyStats("Tech", null, 5e9, null, null, null, null, null, null, null, 10, null, null, null, null, null),
-                _ when path.Contains("agents") => new AgentBoard("local", "bullish", 60, 1, 0, 0, "", [new("Trend", "", "", "bullish", 60, "", "")]),
+                _ when path.Contains("agents") => new AgentBoard("local", "bullish", 1, 0, 0, "", [new("Trend", "", "", "bullish", "", "")]),
                 _ when path.Contains("history") => new { mic = "XNYS", through = "2026-12-24" },
                 _ => new
                 {

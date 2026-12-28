@@ -100,7 +100,7 @@ def detect_signals_from_bars(df: pd.DataFrame) -> Dict[str, Any]:
                     "short": "Stochastic %K crossing above %D below 30",
                     "explanation": (
                         "The Stochastic %K line just crossed above %D while both are below 30 — "
-                        "a high-probability mean-reversion trigger. Stochastic compares the current "
+                        "a mean-reversion trigger. Stochastic compares the current "
                         "close to the high-low range over 14 periods; extreme readings show exhaustion. "
                         "%K crossing %D in oversold territory is more responsive to short-term price "
                         "swings than RSI and often leads price recovery by 1-2 bars."
@@ -115,7 +115,7 @@ def detect_signals_from_bars(df: pd.DataFrame) -> Dict[str, Any]:
                     "short": "Stochastic %K crossing below %D above 70",
                     "explanation": (
                         "The Stochastic %K line just crossed below %D while both are above 70 — "
-                        "a high-probability short-side mean-reversion trigger. Stochastic measures "
+                        "a short-side mean-reversion trigger. Stochastic measures "
                         "where the close sits within the 14-bar range; above 70 means buyers have "
                         "pushed to extremes. The %K/%D cross in overbought territory is more "
                         "responsive to short-term exhaustion than RSI alone."
@@ -415,7 +415,7 @@ def detect_signals_from_bars(df: pd.DataFrame) -> Dict[str, Any]:
                             "ADX is above 25 and -DI is above +DI, confirming a strong downtrend. "
                             "ADX readings above 25 signal a trending environment where breakout trades "
                             "and trend-following work well. Trying to catch bottoms against a high-ADX "
-                            "downtrend is low-probability — bearish momentum is in control."
+                            "downtrend is risky — bearish momentum is in control."
                         ),
                         "action": "Avoid long entries. Rallies to overhead EMAs or SMAs can be short entries with tight stops.",
                     })
@@ -461,7 +461,7 @@ def detect_signals_from_bars(df: pd.DataFrame) -> Dict[str, Any]:
                     )
                 ),
                 "action": (
-                    "Volume-backed breakouts are higher probability. Enter on retest of the breakout level."
+                    "High volume supports the breakout. Enter on retest of the breakout level."
                     if price_up else
                     "Watch for stabilization — if volume dries up and price holds, a bounce may form."
                 ),
@@ -803,8 +803,8 @@ def detect_signals_from_bars(df: pd.DataFrame) -> Dict[str, Any]:
                     "explanation": (
                         "A Morning Star pattern has formed: a red candle, a small-bodied middle "
                         "candle showing indecision, and a green candle that closes above the midpoint "
-                        "of the first bar. This is one of the highest-probability bullish reversal "
-                        "signals in Japanese candlestick analysis. The gap or small middle candle "
+                        "of the first bar. Traders read this as a bullish reversal "
+                        "signal in Japanese candlestick analysis. The gap or small middle candle "
                         "shows a transition of control from sellers to buyers."
                     ),
                     "action": f"Enter long above the third candle's high. Stop below the pattern low. Target: at least 1:2 risk/reward.",
@@ -820,8 +820,8 @@ def detect_signals_from_bars(df: pd.DataFrame) -> Dict[str, Any]:
                     "explanation": (
                         "An Evening Star pattern has formed: a green candle, a small-bodied middle "
                         "candle showing hesitation, and a red candle that closes below the midpoint "
-                        "of the first bar. This is among the highest-probability bearish reversal "
-                        "signals in Japanese candlestick analysis. The transition candle shows "
+                        "of the first bar. Traders read this as a bearish reversal "
+                        "signal in Japanese candlestick analysis. The transition candle shows "
                         "bulls losing control before sellers take over completely."
                     ),
                     "action": f"Enter short below the third candle's low. Stop above the pattern high. This pattern is strongest at resistance levels.",

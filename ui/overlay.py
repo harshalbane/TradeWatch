@@ -1639,7 +1639,6 @@ class TradeWatchOverlay(QMainWindow):
         self._no_agents_lbl.hide()
 
         consensus   = str(payload.get("consensus", "neutral")).lower()
-        conf        = int(payload.get("consensus_confidence", 0) or 0)
         votes       = payload.get("votes") or {}
         guidance    = str(payload.get("guidance", ""))
         action      = str(payload.get("consensus_action", "Wait"))
@@ -1706,7 +1705,7 @@ class TradeWatchOverlay(QMainWindow):
         lc = QVBoxLayout()
         lc.setSpacing(4)
 
-        con_lbl = QLabel(f"{consensus.upper()}   {conf}% confidence")
+        con_lbl = QLabel(consensus.upper())
         con_lbl.setStyleSheet(
             f"font-size:16px;font-weight:800;color:{tone_color};background:transparent;border:none;"
         )
@@ -1756,7 +1755,7 @@ class TradeWatchOverlay(QMainWindow):
             )
         )
         donut_lbl.setStyleSheet("background:transparent;border:none;")
-        donut_txt = QLabel(f"Bull {buy_pct}%\nBear {sell_pct}%")
+        donut_txt = QLabel(f"Bull {bullish_votes}\nBear {bearish_votes}")
         donut_txt.setAlignment(Qt.AlignmentFlag.AlignCenter)
         donut_txt.setStyleSheet(
             f"font-size:10px;color:{TEXT2};background:transparent;border:none;"
@@ -1900,7 +1899,6 @@ class TradeWatchOverlay(QMainWindow):
         for agent in agents:
             stance     = str(agent.get("stance","neutral")).lower()
             score      = float(agent.get("score", 0.0) or 0.0)
-            confidence = int(agent.get("confidence", 0) or 0)
             color      = SUCCESS if stance == "bullish" else DANGER if stance == "bearish" else WARNING
 
             card = QWidget()
@@ -1919,7 +1917,7 @@ class TradeWatchOverlay(QMainWindow):
             nm.setStyleSheet(
                 f"font-size:12px;font-weight:700;color:{TEXT};background:transparent;border:none;"
             )
-            bdg = QLabel(f" {stance.title()}  {confidence}% ")
+            bdg = QLabel(f" {stance.title()} ")
             bdg.setStyleSheet(
                 f"font-size:10px;font-weight:700;color:white;background:{color};"
                 "border-radius:4px;padding:1px 6px;border:none;"
@@ -1940,18 +1938,6 @@ class TradeWatchOverlay(QMainWindow):
                     f"font-size:10px;color:{TEXT2};background:transparent;border:none;"
                 )
                 cl.addWidget(pl)
-
-            # Confidence bar
-            bar = QWidget()
-            bar.setFixedHeight(4)
-            stop = min(0.99, max(0.01, confidence / 100))
-            bar.setStyleSheet(
-                f"background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
-                f"stop:0 {color},stop:{stop:.2f} {color},"
-                f"stop:{stop:.2f} {BORDER},stop:1 {BORDER});"
-                "border-radius:2px;border:none;"
-            )
-            cl.addWidget(bar)
 
             # Reason
             reason = str(agent.get("reason","")).strip()
@@ -2009,11 +1995,6 @@ class TradeWatchOverlay(QMainWindow):
             return "bearish"
         return "neutral"
 
-    @staticmethod
-    def _calc_confidence(score: float) -> int:
-        base = 45 + int(min(1.0, abs(score)) * 50)
-        return max(45, min(95, base))
-
     def _augment_agent_views(self, payload: dict) -> list[dict]:
         agents = [a for a in (payload.get("agents") or []) if isinstance(a, dict)]
         if len(agents) >= 12:
@@ -2055,7 +2036,7 @@ class TradeWatchOverlay(QMainWindow):
             {
                 "name": "Position Sizer",
                 "horizon": "Risk overlay",
-                "profile": "Adjusts aggressiveness by volatility and confidence.",
+                "profile": "Adjusts aggressiveness by volatility.",
                 "score": (consensus_score * 0.5) - (instability * 0.35) + ((vol_ratio - 1.0) * 0.1),
                 "reason": f"Balances consensus {consensus_score:+.2f} against instability {instability:.2f}.",
                 "playbook": "Increase size only if conviction rises and instability remains contained.",
@@ -2069,7 +2050,6 @@ class TradeWatchOverlay(QMainWindow):
                 continue
             score = float(ex.get("score", 0.0) or 0.0)
             ex["stance"] = self._calc_stance(score)
-            ex["confidence"] = self._calc_confidence(score)
             agents.append(ex)
             existing.add(nkey)
             if len(agents) >= 12:

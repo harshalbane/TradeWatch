@@ -84,13 +84,14 @@ internal static partial class Crowd
         var text = new StringBuilder()
             .AppendLine(CultureInfo.InvariantCulture, $"StockTwits: {mood.Kept} usable posts from {mood.People} people over the last {(now - mood.From!.Value).TotalHours:0.0} hours. {mood.Read - mood.Kept} spam, empty, repeated or old posts were removed.")
             .AppendLine($"People who tagged their latest view: {mood.Bullish} bullish, {mood.Bearish} bearish. In the newer half of the posts: {mood.RecentBullish} bullish, {mood.RecentBearish} bearish.")
-            .AppendLine("Posts, newest first:");
-        foreach (var post in posts)
-        {
-            text.AppendLine(CultureInfo.InvariantCulture, $"- {(now - post.At).TotalMinutes:0} min ago{(post.Tag is null ? "" : $" [{post.Tag}]")}: {post.Text}");
-        }
+            .AppendLine("Posts, newest first:")
+            .AppendLine(List(posts, now));
         return text.ToString();
     }
+
+    /// <summary>Lists posts one per line, for both the prompt and the debug log.</summary>
+    public static string List(CrowdPost[] posts, DateTimeOffset now) => string.Join('\n', posts.Select(post => string.Create(
+        CultureInfo.InvariantCulture, $"- {(now - post.At).TotalMinutes:0} min ago{(post.Tag is null ? "" : $" [{post.Tag}]")}: {post.Text}")));
 
     private static (int Bullish, int Bearish) Count(CrowdPost[] newestFirst)
     {

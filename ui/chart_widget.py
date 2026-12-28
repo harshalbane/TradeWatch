@@ -1067,10 +1067,9 @@ class ChartWidget(QWidget):
         if self._mirofish_payload:
             c    = str(self._mirofish_payload.get("consensus", "neutral")).title()
             a    = str(self._mirofish_payload.get("consensus_action", "Wait"))
-            pct  = int(self._mirofish_payload.get("consensus_confidence", 0) or 0)
             v    = self._mirofish_payload.get("votes") or {}
             tone = SUCCESS if c.lower()=="bullish" else DANGER if c.lower()=="bearish" else WARNING
-            lines.append((f"▶ MiroFish: {c} {pct}% — {a}", tone))
+            lines.append((f"▶ MiroFish: {c} — {a}", tone))
             lines.append((
                 f"  Bulls {v.get('bullish',0)}  Bears {v.get('bearish',0)}  Neutral {v.get('neutral',0)}",
                 TEXT2,

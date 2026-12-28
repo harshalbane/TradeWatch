@@ -64,7 +64,6 @@ class AgentPosition(BaseModel):
     horizon: str
     profile: str
     stance: Stance
-    confidence: int
     reason: str
     playbook: str
 
@@ -72,7 +71,6 @@ class AgentPosition(BaseModel):
 class AgentBoard(BaseModel):
     source: Literal["local"]
     consensus: Stance
-    confidence: int
     bullish: int
     bearish: int
     neutral: int
@@ -168,7 +166,6 @@ def agents(ticker: str, mic: str, request: AgentRequest) -> AgentBoard:
     return AgentBoard(
         source="local",
         consensus=board["consensus"],
-        confidence=board["consensus_confidence"],
         guidance=board["guidance"],
         agents=board["agents"],
         **board["votes"],

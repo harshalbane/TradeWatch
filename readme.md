@@ -32,7 +32,7 @@
 - **AI day trader (optional).** One AI agent reads recent [StockTwits](https://stocktwits.com/) posts
   about the stock, checks them against today's chart, then plans a trade or says "no trade". You can
   also paste posts from X. Code checks every plan's entry, stop and target, and rejects ones that
-  break the rules. It does not place trades.
+  break the rules. It does not place trades. Its **Debug** log lists the posts it read.
 - **Rule-based votes.** Ten more trading styles scored by fixed formulas, not AI.
 - **AI chat (optional).** Ask about the ticker you're viewing. Answers use the data on the page.
 - **No API key needed** for anything except the AI features.

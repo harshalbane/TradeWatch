@@ -501,17 +501,17 @@ def _wait_until_interviewable(
 
 
 _ANSWER = re.compile(
-    r"STANCE\s*=\s*(BULLISH|BEARISH|NEUTRAL)\s*;\s*CONF\s*=\s*(\d{1,3})\s*%?\s*;\s*REASON\s*=\s*(\S.*)",
+    r"STANCE\s*=\s*(BULLISH|BEARISH|NEUTRAL)\s*;\s*REASON\s*=\s*(\S.*)",
     re.IGNORECASE | re.DOTALL,
 )
 
 
-def _parse_answer(text: str) -> Optional[tuple[str, int, str]]:
+def _parse_answer(text: str) -> Optional[tuple[str, str]]:
     """Read an agent's answer, or return None so a malformed one is never counted as a vote."""
     match = _ANSWER.search(text or "")
-    if not match or int(match.group(2)) > 100:
+    if not match:
         return None
-    return match.group(1).lower(), int(match.group(2)), match.group(3).strip()
+    return match.group(1).lower(), match.group(2).strip()
 
 
 def diagnose_mirofish() -> dict[str, str]:
@@ -680,7 +680,7 @@ def get_mirofish_positions(
             f"Give your current view on {ticker}. "
             f"Latest data: {_build_compact_doc_text(ticker, stock_data, signals, news_items)} "
             "Reply with exactly this format on ONE line: "
-            "STANCE=<BULLISH|BEARISH|NEUTRAL>;CONF=<0-100>;REASON=<your analysis in up to 60 words, "
+            "STANCE=<BULLISH|BEARISH|NEUTRAL>;REASON=<your analysis in up to 60 words, "
             "covering price trend, key technical levels, momentum, and catalyst if any>."
         )
 
@@ -720,7 +720,7 @@ def get_mirofish_positions(
             if answer is None:
                 unreadable += 1
                 continue
-            stance, conf, reason = answer
+            stance, reason = answer
             if stance == "bullish":
                 bullish += 1
             elif stance == "bearish":
@@ -734,7 +734,6 @@ def get_mirofish_positions(
                 "score": 0.6 if stance == "bullish" else -0.6 if stance == "bearish" else 0.0,
                 "reason": reason[:500],
                 "stance": stance,
-                "confidence": conf,
                 "playbook": "Use with technical confirmation from chart structure.",
             })
 
@@ -746,7 +745,6 @@ def get_mirofish_positions(
         total = len(agents)
         edge = (bullish - bearish) / total
         consensus = "bullish" if edge > 0.12 else "bearish" if edge < -0.12 else "neutral"
-        consensus_conf = max(45, min(95, int(55 + abs(edge) * 40)))
         action = "Bias Buy" if consensus == "bullish" else "Bias Sell" if consensus == "bearish" else "Wait"
 
         return {
@@ -756,7 +754,6 @@ def get_mirofish_positions(
             "consensus": consensus,
             "consensus_action": action,
             "consensus_score": round(edge, 3),
-            "consensus_confidence": consensus_conf,
             "votes": {
                 "bullish": bullish,
                 "bearish": bearish,
@@ -781,7 +778,7 @@ def get_mirofish_positions(
             "top_signals": [
                 {
                     "type": "MiroFish Live Consensus",
-                    "short": f"{consensus.title()} / {consensus_conf}% / sim {simulation_id}",
+                    "short": f"{consensus.title()} / sim {simulation_id}",
                     "bullish": True if consensus == "bullish" else False if consensus == "bearish" else None,
                 }
             ],

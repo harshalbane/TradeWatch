@@ -12,6 +12,9 @@
 }
 
 @layer base {
+  html {
+    scrollbar-width: none; 
+  }
   body {
     @apply bg-page font-sans text-ink antialiased;
     color-scheme: dark;

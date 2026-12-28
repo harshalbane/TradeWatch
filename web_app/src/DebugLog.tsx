@@ -12,7 +12,23 @@ export function DebugToggle({ checked, onChange }: { checked: boolean; onChange:
 
 const clock = new Intl.DateTimeFormat('en-US', { timeStyle: 'medium', hour12: false })
 const lineColor: Record<AgentLogEntry['kind'], string> = {
-  info: 'text-ink', prompt: 'text-muted', thinking: 'text-thinking', answer: 'text-up', error: 'text-down',
+  info: 'text-ink', posts: 'text-muted', prompt: 'text-muted', thinking: 'text-thinking', answer: 'text-up', error: 'text-down',
+}
+
+// Matches "- 3 min ago [Bullish]: text", the way the C# service lists posts.
+const taggedPost = /^(- \d+ min ago )\[(Bullish|Bearish)\](.*)$/
+
+function Posts({ text }: { text: string }) {
+  return (
+    <ul className="mt-1 border-l border-line pl-3 text-ink">
+      {text.split('\n').map((line, index) => {
+        const [, age, tag, rest] = taggedPost.exec(line) ?? []
+        return <li key={index} className="break-words">
+          {tag ? <>{age}<span className={tag === 'Bullish' ? 'text-up' : 'text-down'}>[{tag}]</span>{rest}</> : line}
+        </li>
+      })}
+    </ul>
+  )
 }
 
 export function DebugLog({ log }: { log: AgentLogEntry[] }) {
@@ -38,6 +54,7 @@ export function DebugLog({ log }: { log: AgentLogEntry[] }) {
           <span className="font-semibold text-ink">[{line.agent ?? 'System'}]</span>{' '}
           {line.kind !== 'info' && <span className={lineColor[line.kind]}>{line.kind}</span>}
         </>
+        if (line.kind === 'posts') return <div key={line.id} className="mb-1.5">{label}<Posts text={line.text} /></div>
         return line.kind === 'prompt' ? (
           <details key={line.id} className="mb-1.5">
             <summary className="cursor-pointer">{label} <span className="text-muted">({line.text.length.toLocaleString('en-US')} characters)</span></summary>

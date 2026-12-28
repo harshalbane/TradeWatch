@@ -13,10 +13,10 @@ export type CompanyStats = Record<
   'marketCap' | 'pe' | 'eps' | 'beta' | 'averageVolume' | 'sma50' | 'sma200' | 'week52High' | 'week52Low', number | null>
 export type AgentBoard = {
   source: 'local'; consensus: Stance; bullish: number; bearish: number; neutral: number
-  agents: { name: string; horizon: string; stance: Stance; confidence: number; reason: string; playbook: string }[]
+  agents: { name: string; horizon: string; stance: Stance; reason: string; playbook: string }[]
 }
 export type AiAgent = {
-  name: string; style: string; stance: Stance | null; confidence: number | null; reason: string | null
+  name: string; style: string; stance: Stance | null; reason: string | null
   firstStance: Stance | null; error: string | null
 }
 export type AgentRun = {
@@ -30,7 +30,7 @@ export type DayTraderRun = {
   ticker: string; status: 'running' | 'done' | 'failed'; price: number; isMarketOpen: boolean; startedAt: string; finishedAt: string | null
   crowd: CrowdMood | null; usedPastedPosts: boolean; error: string | null
   plan: {
-    decision: 'long' | 'short' | 'none'; confidence: number; crowdSummary: string; chartSummary: string
+    decision: 'long' | 'short' | 'none'; crowdSummary: string; chartSummary: string
     agreement: 'agree' | 'conflict' | 'unclear'; entry: number | null; stop: number | null; target: number | null
     rewardToRisk: number | null; reason: string; provesWrong: string
   } | null
@@ -38,7 +38,7 @@ export type DayTraderRun = {
 export type AgentLogEntry = {
   source: 'debate' | 'daytrader'
   id: number; run: string; at: string; agent: string | null
-  kind: 'info' | 'prompt' | 'thinking' | 'answer' | 'error'; text: string
+  kind: 'info' | 'posts' | 'prompt' | 'thinking' | 'answer' | 'error'; text: string
 }
 export type MarketSnapshot = {
   ticker: string; mic: string | null; quote: Quote | null

@@ -537,7 +537,7 @@ def analyze_chart(screenshot_b64: str, ticker: str) -> str:
                 "**Candlestick Signals**\n"
                 "Note any significant recent candle patterns (engulfing, doji, hammer, shooting star, etc.) and point to where they appear in the screenshot.\n\n"
                 "**Bias**\n"
-                "State: Bullish / Bearish / Neutral and your confidence level (High/Medium/Low).\n\n"
+                "State: Bullish / Bearish / Neutral. Never state a probability or how confident you are.\n\n"
                 "Be specific with every price level. Use markdown formatting."
             ),
         )
@@ -736,10 +736,9 @@ For each important pattern, include:
 
 ### Trading Bias
 **Direction:** Bullish / Bearish / Neutral
-**Confidence:** High / Medium / Low
 **Best timeframe:** intraday / swing / position
 
-Use markdown formatting. Every price must be a real number from the chart or data above."""
+Use markdown formatting. Every price must be a real number from the chart or data above. Never state a probability or how confident you are."""
 
     try:
         result = _vision_prompt(
@@ -780,6 +779,7 @@ def chat_response(
         "- Always use specific dollar amounts, never vague ranges\n"
         "- Keep responses focused and under 200 words unless a detailed breakdown is asked\n"
         "- If asked about entry/exit, give exact price levels with a clear trigger\n"
+        "- Never state a probability or how confident you are\n"
         "- If asked about risk, give a specific stop-loss dollar amount\n"
         "- This is a live trading session — be direct and actionable"
     )

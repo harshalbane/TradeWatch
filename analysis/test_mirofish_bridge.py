@@ -10,13 +10,13 @@ from unittest.mock import patch
 
 from analysis import mirofish_bridge as bridge
 
-GOOD = "STANCE=BULLISH;CONF=70;REASON=Holding support while bears lose control."
+GOOD = "STANCE=BULLISH;REASON=Holding support while bears lose control."
 
 
 class FakeMiroFish(ThreadingHTTPServer):
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), Handler)
-        self.answers = [GOOD, "STANCE=BEARISH;CONF=55;REASON=Weak volume.", "I like it, 90 percent!", None]
+        self.answers = [GOOD, "STANCE=BEARISH;REASON=Weak volume.", "I like it, 90 percent!", None]
         self.polls_until_alive = 2
         self.alive = False
         self.prepare_status = "ready"

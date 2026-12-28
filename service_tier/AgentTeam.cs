@@ -4,7 +4,7 @@ namespace TradeWatch.Service;
 /// One AI agent's position. Stance is "bullish", "bearish" or "neutral", or null if it never gave a valid answer.
 /// FirstStance is what it thought before hearing the others.
 /// </summary>
-public sealed record AiAgent(string Name, string Style, string? Stance, int? Confidence, string? Reason,
+public sealed record AiAgent(string Name, string Style, string? Stance, string? Reason,
     string? FirstStance, string? Error);
 
 /// <summary>
@@ -15,8 +15,8 @@ public sealed record AgentRun(string Ticker, string Source, string Status, int R
     DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, string? Consensus, AiAgent[] Agents, string? Error) : IBackgroundRun;
 
 /// <summary>
-/// One line of a run's debug log. Source is "debate" or "daytrader". Run is the run's start time. Agent is null for the run as a whole.
-/// Kind is "info", "prompt", "thinking", "answer" or "error".
+/// One line of a run's debug log. Source is "debate" or "daytrader". Run is the run's start time. Agent is who wrote the line, or null for the run as a whole.
+/// Kind is "info", "posts", "prompt", "thinking", "answer" or "error".
 /// </summary>
 public sealed record AgentLogEntry(string Source, int Id, DateTimeOffset Run, DateTimeOffset At, string? Agent, string Kind, string Text);
 

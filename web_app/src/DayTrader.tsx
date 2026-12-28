@@ -87,7 +87,7 @@ export function DayTrader({ ticker, run, log, error, ready, onRun }: {
               <h3 className="text-sm font-semibold">{run.isMarketOpen ? 'The plan' : 'Plan for the next open'}</h3>
               <p className="flex flex-wrap items-baseline gap-x-3">
                 <strong className={`text-2xl ${decisions[plan.decision].color}`}>{decisions[plan.decision].label}</strong>
-                <span className="text-sm text-muted">{plan.confidence}% confident · {agreements[plan.agreement]}</span>
+                <span className="text-sm text-muted">{agreements[plan.agreement]}</span>
               </p>
               {plan.entry !== null && plan.stop !== null && plan.target !== null && (
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-2 tabular-nums sm:grid-cols-4">

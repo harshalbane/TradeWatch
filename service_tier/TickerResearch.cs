@@ -9,11 +9,11 @@ public sealed record CompanyStats(string? Sector, string? Industry, double? Mark
     double? Sma200, double? Atr14, double? Week52High, double? Week52Low);
 
 /// <summary>One agent's view. Stance is "bullish", "bearish" or "neutral".</summary>
-public sealed record AgentPosition(string Name, string Horizon, string Profile, string Stance, int Confidence,
+public sealed record AgentPosition(string Name, string Horizon, string Profile, string Stance,
     string Reason, string Playbook);
 
 /// <summary>The rule-based personas' views. Source is always "local".</summary>
-public sealed record AgentBoard(string Source, string Consensus, int Confidence, int Bullish, int Bearish, int Neutral,
+public sealed record AgentBoard(string Source, string Consensus, int Bullish, int Bearish, int Neutral,
     string Guidance, AgentPosition[] Agents);
 
 /// <summary>Slower-moving context for a ticker. A part is null until it has loaded once.</summary>

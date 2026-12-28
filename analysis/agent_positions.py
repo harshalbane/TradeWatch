@@ -148,12 +148,6 @@ def _stance(score: float) -> str:
     return "neutral"
 
 
-def _confidence(score: float) -> int:
-    # Map absolute score [0..1+] to [45..95]
-    base = 45 + int(min(1.0, abs(score)) * 50)
-    return max(45, min(95, base))
-
-
 def build_agent_positions(
     ticker: str,
     stock_data: dict,
@@ -314,7 +308,7 @@ def build_agent_positions(
         {
             "name": "Liquidity Scout",
             "horizon": "Scalping",
-            "profile": "Identifies high-probability scalp windows from volume spikes and momentum alignment. Exits quickly when edge fades.",
+            "profile": "Looks for scalp windows from volume spikes and momentum alignment. Exits quickly when edge fades.",
             "score": scalp_score,
             "reason": (
                 f"Scalp score {scalp_score:+.2f}. "
@@ -344,9 +338,7 @@ def build_agent_positions(
     for agent in agents:
         score = float(agent["score"])
         stance = _stance(score)
-        conf = _confidence(score)
         agent["stance"] = stance
-        agent["confidence"] = conf
         # Build level-specific playbook using SMA levels
         support_level   = max(v for v in [s20, s50, s200] if 0 < v < px) if any(0 < v < px for v in [s20, s50, s200]) else (px * 0.98)
         resistance_level = min(v for v in [s20, s50, s200] if v > px) if any(v > px for v in [s20, s50, s200]) else (px * 1.02)
@@ -377,7 +369,6 @@ def build_agent_positions(
 
     avg_score = sum(float(a["score"]) for a in agents) / max(1, len(agents))
     consensus = _stance(avg_score)
-    consensus_conf = _confidence(avg_score)
 
     if consensus == "bullish":
         guidance = "Bias long setups; prefer pullback entries with invalidation below support."
@@ -407,7 +398,6 @@ def build_agent_positions(
         "consensus": consensus,
         "consensus_action": consensus_action,
         "consensus_score": round(avg_score, 3),
-        "consensus_confidence": consensus_conf,
         "votes": {
             "bullish": bullish_votes,
             "bearish": bearish_votes,

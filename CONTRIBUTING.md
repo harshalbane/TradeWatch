@@ -66,6 +66,8 @@ yet, so try interface changes in a browser at phone and desktop widths.
 - **One polling loop.** Add work to `QuotePoller`; don't create another timer.
 - **Keep the indicators in Python.** Don't rewrite them in another language.
 - **Every network call needs a timeout.**
+- **Don't invent probabilities.** Never show a confidence or chance of success unless it's measured from
+  past results. An AI's own guess or a formula's score isn't one.
 - **Show failures.** Give the reason, and never pass off fallback data as the real thing.
 - **No inline styles.** Use the Tailwind theme in `web_app/src/index.css`.
 - **No secrets in the repository.**

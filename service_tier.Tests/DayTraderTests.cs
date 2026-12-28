@@ -113,6 +113,21 @@ public class DayTraderTests
     }
 
     [Fact]
+    public async Task LogsOnlyThePostsTheAgentReads()
+    {
+        var progress = new FakeProgress<DayTraderRun>();
+        CrowdPost[] posts =
+        [
+            new(1, DateTimeOffset.UtcNow.AddMinutes(-3), "$ABC people like this one", "Bullish", 1),
+            new(2, DateTimeOffset.UtcNow.AddMinutes(-4), "$ABC 🚀", null, 1),
+        ];
+
+        await Run(new FakeModel(_ => Reply(Answer("none", null, null, null))), posts, null, progress);
+
+        Assert.Equal("- 3 min ago [Bullish]: $ABC people like this one", Assert.Single(progress.Log, line => line.Kind == "posts").Text);
+    }
+
+    [Fact]
     public async Task NeedsTheCrowdUnlessPostsArePasted()
     {
         var model = new FakeModel(_ => Reply(Answer("none", null, null, null)));
@@ -121,18 +136,20 @@ public class DayTraderTests
         Assert.Equal("StockTwits couldn't be read. Try again later, or paste some posts.", run.Error);
         Assert.Empty(model.Requests);
 
-        run = await Run(model, null, "Big news from the CEO");
+        var progress = new FakeProgress<DayTraderRun>();
+        run = await Run(model, null, "Big news from the CEO", progress);
+        Assert.Contains(("Pasted from X", "posts", "Big news from the CEO"), progress.Log);
         Assert.Equal("done", run.Status);
         Assert.Contains("Big news from the CEO", model.Requests[0][1].Text);
         Assert.Contains("StockTwits: unavailable.", model.Requests[0][1].Text);
     }
 
-    private static Task<DayTraderRun> Run(FakeModel model, CrowdPost[]? posts, string? pasted = null)
+    private static Task<DayTraderRun> Run(FakeModel model, CrowdPost[]? posts, string? pasted = null, FakeProgress<DayTraderRun>? progress = null)
     {
         var quotes = new FakeQuotes { Intraday = new(new(2026, 12, 28), Minutes(), DateTimeOffset.UtcNow) };
         var trader = new DayTrader(Fakes.Briefing(), new FakeData(), quotes, new FakeCrowd(posts), Fakes.Model(model), NullLogger<DayTrader>.Instance);
         var run = new DayTraderRun("ABC", "running", 100, true, DateTimeOffset.UtcNow, null, null, pasted is not null, null, null);
-        return trader.RunAsync(new("ABC", "XNYS"), run, pasted, new FakeProgress<DayTraderRun>(), default);
+        return trader.RunAsync(new("ABC", "XNYS"), run, pasted, progress ?? new(), default);
     }
 
     private static CrowdPost Post(long author, double minutesAgo, string text, string? tag, int tickers = 1) =>
@@ -144,7 +161,7 @@ public class DayTraderTests
     private static DayChart Chart() => DayChart.From(Minutes());
 
     private static DayTrader.Answer Answer(string decision, double? entry, double? stop, double? target) =>
-        new(decision, 60, "Mixed", "People are split.", "Flat day.", "unclear", entry, stop, target, "Clear level.", "A close below it.");
+        new(decision, "Mixed", "People are split.", "Flat day.", "unclear", entry, stop, target, "Clear level.", "A close below it.");
 
     private static ChatResponseUpdate[] Reply(DayTrader.Answer answer) =>
         [new(ChatRole.Assistant, System.Text.Json.JsonSerializer.Serialize(answer, System.Text.Json.JsonSerializerOptions.Web))];

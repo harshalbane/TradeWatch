@@ -77,7 +77,7 @@ function AiAgents({ run, log, error, ready, onRun }: {
                     <span className="font-medium">{agent.name} <span className="text-xs font-normal text-muted">{agent.style}</span></span>
                     {agent.stance ? (
                       <span className={`shrink-0 ${stanceColor[agent.stance]}`}>
-                        <span className="capitalize">{agent.stance}</span> <span className="tabular-nums">{agent.confidence}%</span>
+                        <span className="capitalize">{agent.stance}</span>
                       </span>
                     ) : <span className="shrink-0 text-muted">{agent.error ? 'Failed' : running ? 'Thinking...' : 'No vote'}</span>}
                   </div>
@@ -117,7 +117,7 @@ function RuleAgents({ board }: { board: AgentBoard }) {
                   <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-90">›</span>{agent.name}
                 </span>
                 <span className={`shrink-0 ${stanceColor[agent.stance]}`}>
-                  <span className="capitalize">{agent.stance}</span> <span className="tabular-nums">{agent.confidence}%</span>
+                  <span className="capitalize">{agent.stance}</span>
                 </span>
               </summary>
               <div className="mt-2 space-y-2 text-xs leading-relaxed break-words text-muted">

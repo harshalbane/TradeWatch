@@ -14,10 +14,10 @@ public class AgentDebateTests
     {
         var model = new FakeModel(messages => (Name(messages), IsDebate(messages)) switch
         {
-            ("Risk", false) => Answer("bearish", 60, "Resistance is close."),
-            ("Risk", true) => Answer("bullish", 55, "Trend answered my concern."),
-            ("Contrarian", _) => Answer("bearish", 70, "Everyone is bullish."),
-            _ => Answer("bullish", 80, "Price is above SMA50."),
+            ("Risk", false) => Answer("bearish", "Resistance is close."),
+            ("Risk", true) => Answer("bullish", "Trend answered my concern."),
+            ("Contrarian", _) => Answer("bearish", "Everyone is bullish."),
+            _ => Answer("bullish", "Price is above SMA50."),
         });
 
         var (run, steps) = await Run(model);
@@ -26,7 +26,7 @@ public class AgentDebateTests
         var risk = run.Agents.Single(agent => agent.Name == "Risk");
         Assert.Equal(("bullish", "bearish"), (risk.Stance, risk.FirstStance));
         var debate = model.Requests.First(messages => Name(messages) == "Risk" && IsDebate(messages))[1].Text;
-        Assert.Contains("- Trend is bullish (80%): Price is above SMA50.", debate);
+        Assert.Contains("- Trend is bullish: Price is above SMA50.", debate);
         Assert.DoesNotContain("- Risk is", debate);
         Assert.Equal(12, model.Requests.Count);
         Assert.Contains(steps, step => step is { Round: 1, Status: "running" } && step.Agents.Count(a => a.Stance is null) == 5);
@@ -37,10 +37,10 @@ public class AgentDebateTests
     {
         var model = new FakeModel(messages => Name(messages) switch
         {
-            "Trend" => Answer("BULLISH, though bears are fighting", 80, "x"),
-            "Value" => Answer("bullish", 900, "x"),
+            "Trend" => Answer("BULLISH, though bears are fighting", "x"),
+            "Value" => Answer("bullish", " "),
             "News" => [new(ChatRole.Assistant, "I like it, 90 percent!")],
-            _ => Answer("Neutral", 50, "Mixed evidence."),
+            _ => Answer("Neutral", "Mixed evidence."),
         });
 
         var (run, _) = await Run(model);
@@ -55,7 +55,7 @@ public class AgentDebateTests
     public async Task FailsOpenlyWhenTooFewAgentsAnswer()
     {
         var model = new FakeModel(messages => Name(messages) is "Trend" or "Value"
-            ? Answer("bullish", 80, "Good.") : throw new HttpRequestException("secret"));
+            ? Answer("bullish", "Good.") : throw new HttpRequestException("secret"));
 
         var (run, _) = await Run(model);
 
@@ -68,8 +68,8 @@ public class AgentDebateTests
         var model = new FakeModel(messages => (Name(messages), IsDebate(messages)) switch
         {
             ("Trend", true) => [new(ChatRole.Assistant, "not json")],
-            ("Trend" or "Value" or "News", _) => Answer("bullish", 80, "Good."),
-            _ => Answer("bearish", 80, "Bad."),
+            ("Trend" or "Value" or "News", _) => Answer("bullish", "Good."),
+            _ => Answer("bearish", "Bad."),
         });
 
         var (run, _) = await Run(model);
@@ -84,7 +84,7 @@ public class AgentDebateTests
     public async Task LogsThePromptThinkingAndAnswerOfEachAgent()
     {
         var model = new FakeModel(messages => Name(messages) == "Trend"
-            ? [new(ChatRole.Assistant, [new TextReasoningContent("Weighing ADX.")]), .. Answer("bullish", 80, "Good.")]
+            ? [new(ChatRole.Assistant, [new TextReasoningContent("Weighing ADX.")]), .. Answer("bullish", "Good.")]
             : [new(ChatRole.Assistant, "nonsense")]);
 
         var log = (await RunWithLog(model)).Progress.Log.Where(entry => entry.Agent is null or "Trend").ToArray();
@@ -98,7 +98,7 @@ public class AgentDebateTests
     [Fact]
     public async Task RuleBasedVotesAreHiddenFromTheAgents()
     {
-        var model = new FakeModel(_ => Answer("neutral", 50, "Mixed."));
+        var model = new FakeModel(_ => Answer("neutral", "Mixed."));
         await Run(model);
 
         var system = model.Requests[0][0].Text;
@@ -147,8 +147,8 @@ public class AgentDebateTests
 
     private static bool IsDebate(IList<ChatMessage> messages) => messages[1].Text.Contains("The other traders' positions");
 
-    private static ChatResponseUpdate[] Answer(string stance, int confidence, string reason) =>
-        [new(ChatRole.Assistant, $$"""{"stance":"{{stance}}","confidence":{{confidence}},"reason":"{{reason}}"}""")];
+    private static ChatResponseUpdate[] Answer(string stance, string reason) =>
+        [new(ChatRole.Assistant, $$"""{"stance":"{{stance}}","reason":"{{reason}}"}""")];
 
     private sealed class CrashingTeam : IAgentTeam
     {
