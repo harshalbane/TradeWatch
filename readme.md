@@ -1,188 +1,59 @@
-# TradeWatch
-<img width="2816" height="1536" alt="tradewatch-logo" src="https://github.com/user-attachments/assets/2dccbfa9-98d4-4e21-9d32-e841886085aa" />
+<div align="center">
 
-TradeWatch is a local desktop trading workstation built with PyQt6.
-It combines:
+<img width="640" alt="TradeWatch" src="https://github.com/user-attachments/assets/2dccbfa9-98d4-4e21-9d32-e841886085aa" />
 
-- Yahoo Finance market data (price, candles, fundamentals)
-- Technical signal detection (20+ indicators/patterns)
-- News aggregation and relevance scoring
-- AI chat analysis (Anthropic or Ollama)
-- Optional TradingView MCP integration
-- Optional MiroFish-Offline multi-agent simulation backend
+**Live prices, technical signals, news and AI chat for any US stock or ETF, running on your own computer.**
 
-This repository is prepared for open-source distribution with environment-based key management and a non-secret default setup.
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
+![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-087EA4?logo=react&logoColor=white)
 
-## 1. What This Project Does
+[Quick start](#quick-start) · [Architecture](#architecture) · [API](#api) · [Contributing](#contributing) · [Roadmap](#roadmap)
 
-TradeWatch lets a user enter a ticker and receive:
+</div>
 
-1. Market snapshot and fundamentals
-2. Technical signal breakdown
-3. News context
-4. Agent-style positioning insights
-5. Ongoing chat explanations with optional MCP tool calls
+![TradeWatch dashboard showing MSFT with its price, key stats, daily chart and technical signals](docs/dashboard.png)
 
-The app runs locally. External services are optional and are controlled via environment variables.
+> [!IMPORTANT]
+> TradeWatch is for research and learning. It isn't financial advice. Market data comes
+> from Yahoo Finance through an unofficial library, and may be delayed, wrong or unavailable.
 
-<img width="1920" height="1032" alt="python3 13_9pMdzTSHRP" src="https://github.com/user-attachments/assets/af382b2a-5efd-4e37-b0a8-4344f6285493" />
+## Features
 
+- **Any US ticker.** Search a stock or ETF; its exchange is detected for you.
+- **Live price and charts.** Three months of daily candles, plus today's one-minute candles.
+  Prices update about once a minute while the market is open.
+- **Technical signals.** RSI, MACD, ADX, OBV, Bollinger Bands, support and resistance,
+  candlestick patterns and more.
+- **News and company stats.** Recent headlines, market cap, P/E, beta and 52-week range.
+- **Agent positions.** Ten trading styles vote bullish, bearish or neutral and show their
+  reasoning. They follow fixed rules; they aren't AI.
+- **AI chat (optional).** Ask about the ticker you're viewing. Answers use the data on the page.
+- **No API key needed** for anything except the AI chat.
 
-## 2. Architecture Overview
+## Quick start
 
-Data flow (analysis path):
+You need macOS or Linux with:
 
-```text
-User ticker input
-  -> AnalysisWorker (QThread)
-      -> data/stocks.py                (yfinance price/fundamentals/SMA/ATR)
-      -> analysis/news.py              (yfinance + NewsAPI + Polygon)
-      -> analysis/pattern_detector.py  (technical + candlestick signals)
-      -> analysis/mirofish_bridge.py   (optional MiroFish backend HTTP)
-           OR fallback -> analysis/agent_positions.py
-      -> main.py assembles report payload
-  -> ui/overlay.py renders tabs/cards/report
-```
-
-Data flow (chart path):
-
-```text
-Chart tab load
-  -> ui/chart_widget.py _ChartWorker   (yfinance OHLCV)
-  -> ui/chart_widget.py _PatternWorker (detect_signals)
-  -> ui/chart_widget.py _TvWorker      (TradingView MCP enrichment, optional)
-  -> HUD + markers update in chart UI
-```
-
-### TradeWatch 1.1: historical bar service
-
-The new data service runs independently of the desktop app. From the repository
-root with Python 3.13, run:
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python 3.13 for you
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [Node.js 22.12+](https://nodejs.org/)
 
 ```sh
-python3.13 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r data_service/requirements.txt
-TWELVE_DATA_API_KEY=demo python -m data_service.ingest AAPL --mic XNGS
-python -m uvicorn data_service.main:app
-```
-
-Then try:
-
-```sh
-curl -fsS http://127.0.0.1:8000/health
-curl -fsS 'http://127.0.0.1:8000/bars/AAPL?mic=XNGS&period=3mo&interval=1d'
-```
-
-The endpoint returns stored daily OHLCV bars oldest first; the last bar's `date`
-is the latest session in the response, not a live quote. No snapshot or no bars in
-the requested period returns `404`. Rerun the import to refresh a snapshot. Set
-`TWELVE_DATA_API_KEY` privately in your shell for other symbols, and pass the
-instrument's exact MIC (exchange segment) as listed by Twelve Data. Coverage and
-delay depend on your plan. The API itself does not need a provider key.
-
-To run the Linux container (it needs write access to store daily bars):
-
-```sh
-docker build --platform linux/amd64 -t tradewatch-data -f data_service/Dockerfile .
-docker run --rm --platform linux/amd64 -p 127.0.0.1:8000:8000 \
-  -v "$PWD/market-bars:/bars" tradewatch-data
-```
-
-### TradeWatch 1.1: ASP.NET Core service tier
-
-With the Python service running on port `8000`, open a second terminal in the
-repository root and run with .NET 10:
-
-```sh
-dotnet run --project service_tier -- --urls http://127.0.0.1:5080
-```
-
-From another terminal:
-
-```sh
-curl -fsS http://127.0.0.1:5080/health
-curl -fsS 'http://127.0.0.1:5080/bars/AAPL?mic=XNGS&period=3mo&interval=1d'
-curl -fsS 'http://127.0.0.1:5080/signals/AAPL?mic=XNGS&period=3mo&interval=1d'
-```
-
-Set `DataService__BaseUrl` if Python is listening elsewhere. The C# service
-caches successful bar and signal responses separately for one minute per ticker,
-exchange, and period. Signals reuse the desktop indicator calculations on stored
-bars; `currentPrice` is the latest stored close, not a live quote. At least 20
-bars in the requested period are required for signals.
-Bars and signals never contact a market-data provider or need an API key; they only
-read stored bars. To see the OpenAPI
-document, start with `ASPNETCORE_ENVIRONMENT=Development` and open `/openapi/v1.json`.
-
-The dashboard does not require an API key. Twelve Data is only used by the
-optional manual importer above.
-
-One C# background worker fetches data for whichever tickers open dashboards are
-watching. Each browser tab can watch a different ticker, and there is no default
-one. For each ticker the worker:
-
-- detects the exchange from Yahoo Finance;
-- fetches the price and one-minute candles about once a minute while the market
-  is open, then stops asking once the closing candles have settled;
-- downloads two years of daily bars once per completed session, which Python
-  writes to `market-bars/` for the 3-month chart and signals. This replaces any
-  manually imported file for the same ticker and exchange;
-- checks news and company stats about every 15 minutes, then scores the agent
-  positions from them.
-
-News comes from Yahoo. Set `NEWS_API_KEY` or `POLYGON_API_KEY` for the Python
-service to add those sources. The agent positions are the desktop app's ten
-rule-based personas, not AI; MiroFish isn't connected yet.
-
-While a dashboard is watching a ticker, you can inspect its latest quote:
-
-```sh
-curl -fsS 'http://127.0.0.1:5080/quote/MSFT'
-```
-
-`asOf` is the latest Yahoo candle's timestamp; `checkedAt` is the service's check
-time. The endpoint returns `404` if nobody is watching the ticker and `503` if
-there is no successful check in the last six minutes. It never calls Yahoo on
-demand. Prices are polled and may be delayed; this isn't a trade-by-trade stream.
-
-### TradeWatch 1.1: browser dashboard
-
-From the repository root, with `uv`, the .NET 10 SDK or newer, and Node.js
-22.12+ (or a newer supported release), install the frontend dependencies once:
-
-```sh
-(cd web_app && npm ci)
-```
-
-Stop any manually started TradeWatch services on ports `8000`, `5080`, and
-`5173` in their original terminals. Then start Python, C#, and Vite together:
-
-```sh
+git clone https://github.com/picfire/TradeWatch.git
+cd TradeWatch
+(cd web_app && npm ci)   # first time only
 bash dev.sh
 ```
 
-To restart the website, press `Ctrl+C` in that terminal and rerun the command.
-The script does not stop services it did not start.
+When you see **TradeWatch is ready**, open <http://localhost:5173> and search for a ticker.
+Press `Ctrl+C` to stop everything.
 
-Open <http://localhost:5173>. Search any stock or ETF
-listed on a US exchange to see its latest price, 3-month daily chart, one-minute
-**Today** chart, and technical signals. Add an exchange (`TICKER:MIC`) only if you
-want to insist on one. The ticker is kept in the page address, so refreshing or
-bookmarking keeps it. Outside market hours, **Today** shows the last session with
-its date. OTC, crypto, and non-US listings aren't supported for live data.
-Updates arrive over SignalR, and the page reconnects by itself after a restart.
-Run `npm run build` in the web app directory for a production bundle.
+### Turn on the AI chat
 
-### TradeWatch 1.1: AI chat (optional)
-
-The dashboard's **Ask about** panel answers questions about the current ticker from
-its latest price, stored daily candles, technical signals, company stats, and recent
-headlines. The C# service works with Google Gemini and any OpenAI-compatible API, such as
-Azure OpenAI or a local Ollama server. Everything else works without it.
-
-Save the settings once with .NET User Secrets, which keeps them outside the
-repository. On macOS with zsh, from the repository root:
+The chat works with Google Gemini or any OpenAI-compatible API. Settings are kept in
+[.NET User Secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), outside the
+repository. For Gemini, create a key in [Google AI Studio](https://aistudio.google.com/apikey), then run:
 
 ```zsh
 dotnet user-secrets set Ai:Endpoint "https://generativelanguage.googleapis.com/v1beta/openai" --project service_tier
@@ -190,337 +61,198 @@ dotnet user-secrets set Ai:Model "gemini-3.5-flash-lite" --project service_tier
 read -rs 'key?Paste your API key: ' && printf '{"Ai:ApiKey":"%s"}' "$key" | dotnet user-secrets set --project service_tier; unset key
 ```
 
+The last line is for zsh. In bash, use `read -rsp 'Paste your API key: ' key` for its first part.
+Restart `dev.sh` afterwards.
+
 | Provider | `Ai:Endpoint` | `Ai:Model` |
 |---|---|---|
 | Google Gemini | as above | a Gemini model name |
 | Azure OpenAI | `https://YOUR-RESOURCE.openai.azure.com` | your deployment name |
-| Ollama | `http://localhost:11434/v1` | a pulled model that supports tools; no key needed |
+| Ollama (local) | `http://localhost:11434/v1` | a pulled model that supports tools; no key needed |
 
-Restart `dev.sh` after changing settings.
+Each question sends the ticker, its data and up to 16 recent messages to the provider you choose,
+which may charge for it.
 
-Hosted providers may charge per question or limit free use. Each question sends the ticker, its data, and
-up to 16 messages of the conversation to the provider. Stopping an answer cancels the
-request. Only pages on `localhost:5173` can open live connections; set
-`AllowedOrigins__0` if you serve the dashboard elsewhere.
+### Other settings
 
-### TradeWatch 1.1: tests
+All optional. Set them in your shell before running `dev.sh`.
+
+| Variable | What it does |
+|---|---|
+| `NEWS_API_KEY` | Adds headlines from [NewsAPI](https://newsapi.org/) |
+| `POLYGON_API_KEY` | Adds headlines and sentiment from [Polygon](https://polygon.io/) |
+| `TRADEWATCH_BAR_DIR` | Where daily bars are stored (default `market-bars/`) |
+| `AllowedOrigins__0` | The dashboard's address, if it isn't `localhost:5173` |
+
+## Architecture
+
+These diagrams follow the [C4 model](https://c4model.com/): the first shows what TradeWatch talks
+to, and the second looks inside it. **Dashed orange boxes are planned and don't exist yet.**
+
+### Level 1: system context
+
+```mermaid
+flowchart TB
+    trader["<b>Trader</b><br/><i>[Person]</i><br/>Researches a ticker before<br/>taking a position"]
+
+    tw["<b>TradeWatch</b><br/><i>[Software System]</i><br/>Prices, signals, news, agent<br/>positions and chat for a ticker"]
+
+    yahoo["<b>Yahoo Finance</b><br/><i>[External System]</i><br/>Prices, history, company<br/>figures and news"]
+    ai["<b>AI provider</b><br/><i>[External System]</i><br/>Gemini, Azure OpenAI or Ollama"]
+    inf["<b>Inference provider</b><br/><i>[External System, planned]</i><br/>Hosted model for the simulation"]
+
+    trader -->|"Asks about a ticker<br/>[HTTP]"| tw
+    tw -->|"Fetches market data and news<br/>[HTTPS]"| yahoo
+    tw -->|"Answers chat questions<br/>[HTTPS]"| ai
+    tw -.->|"Agent reasoning<br/>[HTTPS]"| inf
+
+    classDef person fill:#EEEDFE,stroke:#534AB7,color:#26215C
+    classDef system fill:#E6F1FB,stroke:#185FA5,color:#042C53
+    classDef ext fill:#EFEFEF,stroke:#878787,color:#2C2C2C
+    classDef planned fill:#FFF4E5,stroke:#B25E00,color:#5C3000,stroke-dasharray:5 4
+    class trader person
+    class tw system
+    class yahoo,ai ext
+    class inf planned
+```
+
+### Level 2: containers
+
+```mermaid
+flowchart TB
+    trader["<b>Trader</b><br/><i>[Person]</i>"]
+
+    subgraph tw[TradeWatch]
+        web["<b>Web app</b><br/><i>[React, TypeScript, Vite]</i><br/>Charts, panels and chat.<br/>Renders only"]
+        api["<b>Service tier</b><br/><i>[ASP.NET Core]</i><br/>Background worker, caching,<br/>SignalR and AI chat"]
+        data["<b>Data service</b><br/><i>[Python, FastAPI]</i><br/>Yahoo adapter, indicators,<br/>news and agent rules"]
+        bars[("<b>Bar store</b><br/><i>[DuckDB over Parquet]</i><br/>Daily price history")]
+        hist[("<b>History store</b><br/><i>[SQLite, planned]</i><br/>Past agent positions")]
+        mf["<b>Agent simulation</b><br/><i>[MiroFish, planned]</i><br/>AI agents that debate a ticker"]
+    end
+
+    yahoo["<b>Yahoo Finance</b><br/><i>[External System]</i>"]
+    ai["<b>AI provider</b><br/><i>[External System]</i>"]
+
+    trader -->|"Uses<br/>[HTTP]"| web
+    web -->|"Requests bars and signals<br/>[JSON/HTTP]"| api
+    api -->|"Pushes live updates and answers<br/>[SignalR]"| web
+    api -->|"Requests data and refreshes<br/>[JSON/HTTP]"| data
+    api -->|"Chat<br/>[HTTPS]"| ai
+    data -->|"Reads and writes bars<br/>[SQL]"| bars
+    data -->|"Fetches<br/>[HTTPS]"| yahoo
+    api -.->|"Reads and writes<br/>[EF Core]"| hist
+    api -.->|"Requests positions<br/>[JSON/HTTP]"| mf
+
+    classDef person fill:#EEEDFE,stroke:#534AB7,color:#26215C
+    classDef container fill:#E6F1FB,stroke:#185FA5,color:#042C53
+    classDef store fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+    classDef ext fill:#EFEFEF,stroke:#878787,color:#2C2C2C
+    classDef planned fill:#FFF4E5,stroke:#B25E00,color:#5C3000,stroke-dasharray:5 4
+    class trader person
+    class web,api,data container
+    class bars store
+    class yahoo,ai ext
+    class hist,mf planned
+```
+
+**What happens when you search a ticker**
+
+1. The web app asks the C# service to watch it over SignalR.
+2. One background worker fetches the price first, then two years of daily bars, then news and stats.
+3. Each result is pushed to your browser as it arrives.
+4. While you keep the page open, the price refreshes about every minute and the news about every
+   15 minutes. After the market closes, the final candles are reused.
+
+Opening a page never calls Yahoo directly. Only the worker does, which keeps the number of requests
+low. The reasons behind this design, and the full target architecture, are in
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Project structure
+
+| Path | What's there |
+|---|---|
+| `web_app/` | React dashboard |
+| `service_tier/` | C# service: worker, caching, SignalR and AI chat |
+| `service_tier.Tests/` | C# tests |
+| `data_service/` | Python service: Yahoo adapter, bar store and its tests |
+| `analysis/` | Indicators, news and agent rules, shared with the old desktop app |
+| `dev.sh` | Starts all three services |
+| `main.py`, `ui/`, `config.py` | [Old desktop app](#the-old-desktop-app) |
+
+## API
+
+The C# service runs on `http://127.0.0.1:5080`. Ready-made requests are in
+[MarketData.http](service_tier/MarketData.http).
+
+| Endpoint | Returns |
+|---|---|
+| `GET /health` | Whether the service is up |
+| `GET /quote/{ticker}` | The latest price, while a dashboard is watching that ticker |
+| `GET /bars/{ticker}?mic=XNGS&period=3mo` | Stored daily bars |
+| `GET /signals/{ticker}?mic=XNGS&period=3mo` | Signals calculated from those bars |
+| `/hubs/quotes`, `/hubs/chat` | SignalR hubs for live updates and chat |
+
+`period` is `1mo`, `3mo`, `6mo` or `1y`. `mic` is the exchange's
+[market identifier code](https://www.iso20022.org/market-identifier-codes) and defaults to `XNGS`
+(Nasdaq), so pass it for other exchanges, such as `XNYS` for NYSE. Bars exist once a ticker has been
+opened in the dashboard.
+
+## Contributing
+
+Contributions are welcome, from bug reports to new features.
+
+1. For anything bigger than a small fix, [open an issue](https://github.com/picfire/TradeWatch/issues) first.
+2. Fork the repository and create a branch.
+3. Make your change, add tests and run the checks.
+4. Open a pull request that says what changed and why.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the setup, the checks and the design rules to follow.
+
+## Roadmap
+
+- [x] Live prices, charts and signals for any US ticker
+- [x] News, company stats and rule-based agents
+- [x] AI chat
+- [ ] AI agents that debate a ticker
+- [ ] Saved history of agent positions
+- [ ] Automatic checks on GitHub
+- [ ] [MiroFish](https://github.com/nikmcfly/MiroFish-Offline) agent simulation
+- [ ] Cloud hosting
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Port 8000 is already in use` | TradeWatch is already running. Press `Ctrl+C` in its terminal, then run `dev.sh` again |
+| `Frontend dependencies are missing` | Run `(cd web_app && npm ci)` |
+| "Yahoo has no data" or "not listed on a supported US exchange" | Check the symbol. Over-the-counter, crypto and non-US listings aren't supported |
+| "Yahoo is unavailable right now" | Yahoo may be limiting requests. TradeWatch keeps the last price and retries |
+| "AI chat isn't set up yet" | Follow [Turn on the AI chat](#turn-on-the-ai-chat) and restart |
+| "The AI model is overloaded" | Try again shortly, or set `Ai:Model` to another model |
+
+## The old desktop app
+
+TradeWatch began as a PyQt6 desktop app. It's being replaced by the web dashboard and only gets
+fixes, but it still has AI reports and an optional connection to a MiroFish server. To run it:
 
 ```sh
-dotnet test service_tier.Tests
-uv run --no-project --python 3.13 --with-requirements data_service/requirements.txt \
-  python -m unittest data_service.test_bars
-uv run --no-project --python 3.13 --with requests --with python-dotenv \
-  python -m unittest analysis.test_mirofish_bridge
-(cd web_app && npm run build && npm run lint)
-```
-
-## 3. Core Integrations
-
-### 3.1 Yahoo Finance (primary market source)
-
-Used by:
-
-- `data/stocks.py` for price, moving averages, ATR, and fundamentals
-- `ui/chart_widget.py` for OHLCV candlestick data
-- `analysis/news.py` as one of the news sources
-
-No API key required.
-
-<img width="1920" height="1032" alt="python3 13_noKUHa9iIj" src="https://github.com/user-attachments/assets/d9e514f3-645c-47d3-9936-607c52d47743" />
-
-
-### 3.2 Technical Analysis Engine
-
-Implemented in `analysis/pattern_detector.py`.
-
-Signals include momentum, trend, volume, volatility, and candlestick structures (RSI/MACD/Stochastic/ADX/OBV/Bollinger/ATR/etc.).
-
-### 3.3 TradingView MCP (optional)
-
-Implemented through `analysis/tradingview_mcp.py` and chat routing in `analysis/ai_analyzer.py`.
-
-Capabilities include:
-
-- Tool discovery (`/tv-tools`)
-- MCP health checks (`/tv-status`)
-- Price helper (`/tv-price AAPL`)
-- Full combined analysis via `combined_analysis`
-- Strategy backtests and comparisons
-
-This is off by default because the `tradingview-mcp-server` package it launched is no
-longer published. Don't point it at a similarly named package without checking the
-author. To use another server, set `TRADINGVIEW_MCP_ENABLED=1` and
-`TRADINGVIEW_MCP_ARGS`.
-
-### 3.4 MiroFish-Offline Backend (optional)
-
-Bridge implemented in `analysis/mirofish_bridge.py`.
-
-When enabled:
-
-1. TradeWatch calls the local MiroFish API
-2. Runs setup/simulation/interview flow
-3. Returns structured agent stances
-
-If unavailable/timeouts occur, TradeWatch falls back automatically to local agent logic in `analysis/agent_positions.py`.
-
-<img width="1920" height="1032" alt="python3 13_L45VjPBnUo" src="https://github.com/user-attachments/assets/78802a38-8638-4f48-8f51-916d4e64e665" />
-
-
-### 3.5 AI Provider Layer
-
-Configured in `config.py` via `AI_PROVIDER`:
-
-- `anthropic`: uses Anthropic API key
-- `ollama`: local model serving, no cloud key required
-
-## 4. Requirements
-
-- Windows/macOS/Linux
-- Python 3.11+ recommended
-- Optional: Ollama for local LLM mode
-- Optional: `uvx` for TradingView MCP launcher
-- Optional: Docker + Neo4j for full MiroFish-Offline setup
-
-Install Python dependencies:
-
-```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-## 5. Open-Source Safe Setup (Keys + Secrets)
-
-### 5.1 Create local environment file
-
-```bash
-cp .env.example .env
-```
-
-Windows PowerShell:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-### 5.2 Fill only your own keys in `.env`
-
-- `ANTHROPIC_API_KEY` (required only if `AI_PROVIDER=anthropic`)
-- `NEWS_API_KEY` (optional)
-- `POLYGON_API_KEY` (optional)
-
-Never commit `.env`.
-
-### 5.3 .gitignore policy
-
-This repo includes a root `.gitignore` that excludes:
-
-- `.env` and local env variants
-- virtual environments
-- runtime data (`capture/`, `scratchpad/`, history caches)
-- local tool folders (`.claude/`, temp folders)
-- nested MiroFish runtime folders and logs
-
-## 6. Full Environment Variable Reference
-
-All values are loaded in `config.py` using `python-dotenv`.
-
-### 6.1 AI and provider settings
-
-- `AI_PROVIDER`: `anthropic` or `ollama`
-- `ANTHROPIC_API_KEY`: required for Anthropic mode
-- `CLAUDE_MODEL`: Anthropic model name
-- `OLLAMA_HOST`: Ollama host URL
-- `OLLAMA_VISION_MODEL`: vision-capable local model
-- `OLLAMA_TEXT_MODEL`: text model
-- `OLLAMA_TIMEOUT_SEC`: Ollama request timeout
-
-### 6.2 News and market keys
-
-- `NEWS_API_KEY`: optional NewsAPI key
-- `POLYGON_API_KEY`: optional Polygon key
-  <img width="1920" height="1032" alt="python3 13_weC585m6p8" src="https://github.com/user-attachments/assets/95a4bb13-50dc-4c31-b2f2-c6613ef8103e" />
-
-
-### 6.3 App and capture behavior
-
-- `CAPTURE_INTERVAL`
-- `WINDOW_TITLE`
-- `MAX_SCREENSHOT_WIDTH`
-- `SCREENSHOT_QUALITY`
-
-### 6.4 Live refresh tuning
-
-- `LIVE_PATTERN_REFRESH_SEC`
-- `LIVE_AGENT_REFRESH_SEC`
-
-### 6.5 MiroFish bridge
-
-- `MIROFISH_ENABLED`
-- `MIROFISH_API_BASE`
-- `MIROFISH_REQUEST_TIMEOUT_SEC`
-- `MIROFISH_MAX_SETUP_WAIT_SEC`
-- `MIROFISH_MAX_INTERVIEW_WAIT_SEC`
-- `MIROFISH_ANALYSIS_MAX_WAIT_SEC`
-- `MIROFISH_SETUP_INLINE_WAIT_SEC`
-
-### 6.6 TradingView MCP
-
-- `TRADINGVIEW_MCP_ENABLED`
-- `TRADINGVIEW_MCP_AUTO`
-- `TRADINGVIEW_MCP_COMMAND`
-- `TRADINGVIEW_MCP_ARGS`
-- `TRADINGVIEW_MCP_TIMEOUT_SEC`
-- `TRADINGVIEW_MCP_RUN_ON_ANALYSIS`
-- `TRADINGVIEW_MCP_RUN_COMMANDS`
-
-### 6.7 Optional OpenCLAW handoff
-
-- `OPENCLAW_ENABLED`
-- `OPENCLAW_CMD`
-- `OPENCLAW_THINKING`
-
-## 7. Running the Application
-
-### 7.1 Recommended launcher
-
-```bat
-run.bat
-```
-
-`run.bat` performs startup orchestration:
-
-1. Checks/starts Ollama if installed
-2. Checks optional TradingView MCP launcher availability
-3. Checks optional MiroFish backend health and starts it if possible
-4. Runs `main.py` using `.venv\Scripts\python.exe` if present, else `python`
-
-### 7.2 Direct run
-
-```bash
+cp .env.example .env     # then add your own keys
 python main.py
 ```
 
-## 8. TradingView MCP Usage
+Its settings are explained in [.env.example](.env.example). On Windows, `run.bat` starts it.
 
-In chat, supported command patterns include:
+## Security
 
-```text
-/tv-tools
-/tv-status
-/tv-price AAPL
-/tv market_snapshot {}
-/tv combined_analysis {"symbol":"TSLA"}
-/tv backtest_strategy {"symbol":"AAPL","strategy":"rsi","period":"1y"}
-/tv compare_strategies {"symbol":"AAPL","period":"1y"}
-```
+Never commit API keys. To report a vulnerability, follow [SECURITY.md](SECURITY.md) instead of
+opening a public issue.
 
-Natural language auto-routing (when `TRADINGVIEW_MCP_AUTO=1`) recognizes prompts like:
+## Acknowledgements
 
-- "market snapshot"
-- "price of TSLA"
-- "combined analysis NVDA"
-- "backtest rsi for BTC-USD"
-
-## 9. MiroFish-Offline Integration Details
-
-TradeWatch can use the bundled `MiroFish-Offline` project as a local simulation engine.
-
-### 9.1 Backend location
-
-- `MiroFish-Offline/backend/run.py`
-
-### 9.2 Required services
-
-- Neo4j 5.15 (graph memory)
-- Ollama with compatible LLM and embedding models
-
-### 9.3 MiroFish environment
-
-Copy and configure:
-
-```bash
-cp MiroFish-Offline/.env.example MiroFish-Offline/.env
-```
-
-Fill:
-
-- `LLM_BASE_URL`, `LLM_MODEL_NAME`
-- `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`
-- `EMBEDDING_MODEL`, `EMBEDDING_BASE_URL`
-- `OPENAI_API_BASE_URL` / `OPENAI_API_KEY` for CAMEL/OASIS compatibility
-
-### 9.4 Fallback behavior
-
-If MiroFish is disabled or unavailable, TradeWatch still works by falling back to local agent positioning.
-
-## 10. UI Tabs
-
-`ui/overlay.py` tab stack:
-
-1. Analysis
-2. Chat
-3. News
-4. Agents
-5. History
-6. Settings
-7. Chart
-
-## 11. Open-Source Publishing Checklist
-
-Before publishing:
-
-1. Rotate any previously exposed API keys/passwords
-2. Ensure `.env` files are not tracked
-3. Remove local artifacts (`capture/`, `scratchpad/`, temp folders)
-4. Use a non-personal Git identity if desired
-5. Validate setup from a clean clone using only `.env.example`
-
-Recommended pre-push scan:
-
-```bash
-rg -n --hidden -S "(API_KEY|sk-|BEGIN RSA PRIVATE KEY|BEGIN OPENSSH PRIVATE KEY|C:\\Users\\)" -g '!**/.git/**'
-```
-
-## 12. Privacy and Attribution Notes
-
-- Do not publish real credentials or local absolute paths.
-- MiroFish-Offline is a bundled upstream project with its own license and attribution in `MiroFish-Offline/`.
-- Preserve upstream license terms when distributing combined work.
-
-## 13. Troubleshooting
-
-### 13.1 App starts but no AI output
-
-- Check `AI_PROVIDER` mode
-- Ensure matching key/service is configured (`ANTHROPIC_API_KEY` or Ollama running)
-
-### 13.2 TradingView MCP commands fail
-
-- Verify `TRADINGVIEW_MCP_COMMAND` and `TRADINGVIEW_MCP_ARGS`
-- Confirm `uvx` is installed if using defaults
-
-### 13.3 MiroFish data unavailable
-
-- Confirm Neo4j and MiroFish backend health endpoints
-- Verify MiroFish `.env` settings and model availability
-- App should still run in local fallback mode
-
-## 14. Developer Notes
-
-Primary files to inspect:
-
-- `main.py`
-- `config.py`
-- `analysis/ai_analyzer.py`
-- `analysis/tradingview_mcp.py`
-- `analysis/mirofish_bridge.py`
-- `analysis/news.py`
-- `analysis/pattern_detector.py`
-- `data/stocks.py`
-- `ui/overlay.py`
-- `ui/chart_widget.py`
-
-This provides the complete implementation map for contributors and reviewers.
-
-<img width="2816" height="1536" alt="Adobe Express - file" src="https://github.com/user-attachments/assets/d302d11b-37f2-4556-a4d2-6f768ac95b2e" />
-
+- [yfinance](https://github.com/ranaroussi/yfinance) for market data
+- [Lightweight Charts](https://github.com/tradingview/lightweight-charts) by TradingView
+- [MiroFish-Offline](https://github.com/nikmcfly/MiroFish-Offline), a separate AGPL-3.0 project that isn't included here
