@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" width="1000" height="520" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">TradeWatch system context</title>
+<desc id="d">A trader asks TradeWatch about a ticker. TradeWatch gets market data from Yahoo Finance and chat answers from an AI provider. A hosted model for agent simulation is planned.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8fa0b8"/></marker></defs>
+<rect width="1000" height="520" rx="12" fill="#0b111b"/>
+<path d="M500 102 L500 180" fill="none" stroke="#8fa0b8" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="433.3" y="124" width="133.39999999999998" height="35" fill="#0b111b"/>
+<text x="500" y="138" font-size="12.5" fill="#dbe4f0" font-weight="400" text-anchor="middle">Asks about a ticker</text>
+<text x="500" y="154" font-size="12" fill="#a5b4ca" font-weight="400" text-anchor="middle">[HTTP]</text>
+<path d="M420 270 L420 322 L180 322 L180 378" fill="none" stroke="#8fa0b8" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M500 270 L500 378" fill="none" stroke="#8fa0b8" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M580 270 L580 322 L820 322 L820 378" fill="none" stroke="#8fa0b8" stroke-width="1.5" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<rect x="220.0" y="305" width="140.0" height="35" fill="#0b111b"/>
+<text x="290" y="319" font-size="12.5" fill="#dbe4f0" font-weight="400" text-anchor="middle">Market data and news</text>
+<text x="290" y="335" font-size="12" fill="#a5b4ca" font-weight="400" text-anchor="middle">[HTTPS]</text>
+<rect x="449.8" y="321" width="100.39999999999999" height="35" fill="#0b111b"/>
+<text x="500" y="335" font-size="12.5" fill="#dbe4f0" font-weight="400" text-anchor="middle">Chat questions</text>
+<text x="500" y="351" font-size="12" fill="#a5b4ca" font-weight="400" text-anchor="middle">[HTTPS]</text>
+<rect x="656.5" y="305" width="107.0" height="35" fill="#0b111b"/>
+<text x="710" y="319" font-size="12.5" fill="#dbe4f0" font-weight="400" text-anchor="middle">Agent reasoning</text>
+<text x="710" y="335" font-size="12" fill="#a5b4ca" font-weight="400" text-anchor="middle">[HTTPS]</text>
+<rect x="380.0" y="24" width="240" height="78" rx="8" fill="#2a2450" stroke="#9d92f5" stroke-width="1.5"/>
+<text x="500" y="50.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">Trader</text>
+<text x="500" y="68.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[Person]</text>
+<text x="500" y="86.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">Researches a ticker</text>
+<rect x="350.0" y="180" width="300" height="90" rx="8" fill="#12304d" stroke="#4da3e8" stroke-width="1.5"/>
+<text x="500" y="203.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">TradeWatch</text>
+<text x="500" y="221.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[Software System]</text>
+<text x="500" y="239.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">Prices, signals, news, agent</text>
+<text x="500" y="257.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">positions and chat for a ticker</text>
+<rect x="60.0" y="378" width="240" height="90" rx="8" fill="#252d3a" stroke="#8a97aa" stroke-width="1.5"/>
+<text x="180" y="401.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">Yahoo Finance</text>
+<text x="180" y="419.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[External System]</text>
+<text x="180" y="437.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">Prices, history, company</text>
+<text x="180" y="455.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">figures and news</text>
+<rect x="380.0" y="378" width="240" height="90" rx="8" fill="#252d3a" stroke="#8a97aa" stroke-width="1.5"/>
+<text x="500" y="401.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">AI provider</text>
+<text x="500" y="419.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[External System]</text>
+<text x="500" y="437.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">Gemini, Azure OpenAI</text>
+<text x="500" y="455.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">or Ollama</text>
+<rect x="700.0" y="378" width="240" height="90" rx="8" fill="#3a2a12" stroke="#f0a94b" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="820" y="401.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">Inference provider</text>
+<text x="820" y="419.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[External System, planned]</text>
+<text x="820" y="437.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">Hosted model for</text>
+<text x="820" y="455.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">the simulation</text>
+<rect x="319.8" y="489" width="24" height="14" rx="3" fill="#12304d" stroke="#4da3e8" stroke-width="1.5"/>
+<text x="353.8" y="500" font-size="12.5" fill="#a5b4ca" font-weight="400" text-anchor="start">TradeWatch</text>
+<rect x="442.8" y="489" width="24" height="14" rx="3" fill="#252d3a" stroke="#8a97aa" stroke-width="1.5"/>
+<text x="476.8" y="500" font-size="12.5" fill="#a5b4ca" font-weight="400" text-anchor="start">External system</text>
+<rect x="599.3" y="489" width="24" height="14" rx="3" fill="#3a2a12" stroke="#f0a94b" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="633.3" y="500" font-size="12.5" fill="#a5b4ca" font-weight="400" text-anchor="start">Planned</text>
+</svg>

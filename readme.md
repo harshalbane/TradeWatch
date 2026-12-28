@@ -91,76 +91,13 @@ to, and the second looks inside it. **Dashed orange boxes are planned and don't 
 
 ### Level 1: system context
 
-```mermaid
-flowchart TB
-    trader["<b>Trader</b><br/><i>[Person]</i><br/>Researches a ticker before<br/>taking a position"]
-
-    tw["<b>TradeWatch</b><br/><i>[Software System]</i><br/>Prices, signals, news, agent<br/>positions and chat for a ticker"]
-
-    yahoo["<b>Yahoo Finance</b><br/><i>[External System]</i><br/>Prices, history, company<br/>figures and news"]
-    ai["<b>AI provider</b><br/><i>[External System]</i><br/>Gemini, Azure OpenAI or Ollama"]
-    inf["<b>Inference provider</b><br/><i>[External System, planned]</i><br/>Hosted model for the simulation"]
-
-    trader -->|"Asks about a ticker<br/>[HTTP]"| tw
-    tw -->|"Fetches market data and news<br/>[HTTPS]"| yahoo
-    tw -->|"Answers chat questions<br/>[HTTPS]"| ai
-    tw -.->|"Agent reasoning<br/>[HTTPS]"| inf
-
-    classDef person fill:#EEEDFE,stroke:#534AB7,color:#26215C
-    classDef system fill:#E6F1FB,stroke:#185FA5,color:#042C53
-    classDef ext fill:#EFEFEF,stroke:#878787,color:#2C2C2C
-    classDef planned fill:#FFF4E5,stroke:#B25E00,color:#5C3000,stroke-dasharray:5 4
-    class trader person
-    class tw system
-    class yahoo,ai ext
-    class inf planned
-```
+![A trader asks TradeWatch about a ticker. TradeWatch gets market data and news from Yahoo Finance and chat answers from an AI provider. A hosted model for the agent simulation is planned.](docs/architecture-context.svg)
 
 ### Level 2: containers
 
-The grey outline is TradeWatch itself; everything outside it belongs to someone else.
+Everything inside the outline is part of TradeWatch. Everything outside it is run by someone else.
 
-```mermaid
-flowchart TB
-    trader["<b>Trader</b><br/><i>[Person]</i>"]
-
-    subgraph tw[" "]
-        name["<b>TradeWatch</b><br/><i>[Software System]</i>"]
-        web["<b>Web app</b><br/><i>[React, TypeScript, Vite]</i><br/>Charts, panels and chat"]
-        api["<b>Service tier</b><br/><i>[ASP.NET Core]</i><br/>Worker, caching, live<br/>updates and AI chat"]
-        data["<b>Data service</b><br/><i>[Python, FastAPI]</i><br/>Yahoo adapter, indicators,<br/>news and agent rules"]
-        hist[("<b>History store</b><br/><i>[SQLite, planned]</i><br/>Past agent positions")]
-        mf["<b>Agent simulation</b><br/><i>[MiroFish, planned]</i><br/>AI agents that<br/>debate a ticker"]
-        bars[("<b>Bar store</b><br/><i>[DuckDB, Parquet]</i><br/>Daily price history")]
-    end
-
-    yahoo["<b>Yahoo Finance</b><br/><i>[External System]</i>"]
-    ai["<b>AI provider</b><br/><i>[External System]</i>"]
-
-    trader -->|"Uses<br/>[HTTP]"| web
-    name ~~~ data
-    web -->|"Data and live updates<br/>[JSON/HTTP, SignalR]"| api
-    api -->|"Requests data<br/>[JSON/HTTP]"| data
-    api -.->|"Saves positions<br/>[EF Core]"| hist
-    api -.->|"Requests positions<br/>[JSON/HTTP]"| mf
-    data -->|"Reads and writes<br/>[SQL]"| bars
-    data --->|"Fetches<br/>[HTTPS]"| yahoo
-    api ---->|"Chat<br/>[HTTPS]"| ai
-
-    classDef person fill:#EEEDFE,stroke:#534AB7,color:#26215C
-    classDef container fill:#E6F1FB,stroke:#185FA5,color:#042C53
-    classDef store fill:#E1F5EE,stroke:#0F6E56,color:#04342C
-    classDef ext fill:#EFEFEF,stroke:#878787,color:#2C2C2C
-    classDef planned fill:#FFF4E5,stroke:#B25E00,color:#5C3000,stroke-dasharray:5 4
-    classDef title fill:none,stroke:none
-    class trader person
-    class web,api,data container
-    class bars store
-    class yahoo,ai ext
-    class hist,mf planned
-    class name title
-    style tw fill:none,stroke:#878787
-```
+![Inside TradeWatch, the React web app talks to the C# service tier, which talks to the Python data service, which stores daily bars in DuckDB. The service tier calls the AI provider and the data service calls Yahoo Finance. The history store and agent simulation are planned.](docs/architecture-containers.svg)
 
 **What happens when you search a ticker**
 
