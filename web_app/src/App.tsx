@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { CandleChart } from './CandleChart'
 import { Chat } from './Chat'
 import { getMarketData, type Instrument, type MarketData, type MarketSnapshot } from './marketData'
+import { DayTrader } from './DayTrader'
 import { Research, StatsStrip } from './Research'
 import { useMarketFeed } from './useMarketFeed'
 
@@ -107,7 +108,7 @@ function App() {
 
 function Dashboard({ instrument }: { instrument: Instrument }) {
   const { ticker } = instrument
-  const { snapshot, connectionError } = useMarketFeed(instrument)
+  const { snapshot, connectionError, agentLog, agentRun, agentError, runAgents, dayTrader, dayTraderError, runDayTrader } = useMarketFeed(instrument)
   const quote = snapshot?.quote
   const intraday = snapshot?.intraday
   const problem = connectionError || snapshot?.error
@@ -220,7 +221,9 @@ function Dashboard({ instrument }: { instrument: Instrument }) {
           ) : <ResourceMessage result={signals} label="Signals" />}
         </section>
       </div>
-      <Research snapshot={snapshot} />
+      <Research snapshot={snapshot} offline={!!connectionError} agentRun={agentRun} agentLog={agentLog.filter(line => line.source === 'debate')} agentError={agentError} onRunAgents={runAgents} />
+      <DayTrader ticker={ticker} run={dayTrader} log={agentLog.filter(line => line.source === 'daytrader')} error={dayTraderError}
+        ready={!!snapshot?.research && !!snapshot.intraday && !connectionError} onRun={runDayTrader} />
       <Chat ticker={ticker} mic={snapshot?.mic ?? instrument.mic} />
     </>
   )

@@ -30,6 +30,7 @@ class BarsTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(
                     [result.sessionDate, result.completedSession, result.isMarketOpen, result.isSettled], expected
                 )
+        self.assertEqual(result.closesAt.isoformat(), "2026-12-24T18:00:00+00:00")
 
     async def asyncSetUp(self) -> None:
         bar_dir = self.enterContext(TemporaryDirectory())
@@ -101,8 +102,8 @@ class BarsTests(unittest.IsolatedAsyncioTestCase):
     async def test_intraday_detects_the_exchange_and_returns_only_the_latest_session(self) -> None:
         last = pd.Timestamp("2026-12-24 12:59", tz="America/New_York")
         frame = pd.DataFrame(
-            [(10, 12, 9, 11), (11, 13, 10, 12)],
-            columns=["Open", "High", "Low", "Close"],
+            [(10, 12, 9, 11, 5), (11, 13, 10, 12, 7)],
+            columns=["Open", "High", "Low", "Close", "Volume"],
             index=[last - pd.DateOffset(days=1), last],
         )
         with patch("data_service.yahoo.yf.Ticker") as ticker:
@@ -116,7 +117,7 @@ class BarsTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.json(), {
                 "mic": "XNYS", "name": "Example Inc.", "exchange": "NYSE",
                 "sessionDate": "2026-12-24", "currency": "USD", "prevClose": 9,
-                "candles": [{"time": int(last.timestamp()), "open": 11, "high": 13, "low": 10, "close": 12}],
+                "candles": [{"time": int(last.timestamp()), "open": 11, "high": 13, "low": 10, "close": 12, "volume": 7}],
             })
             wrong = await self.client.get("/internal/intraday/ABC?mic=XNGS")
             self.assertEqual((wrong.status_code, wrong.json()["detail"]), (404, "ABC is listed on XNYS, not XNGS."))

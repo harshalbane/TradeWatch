@@ -1,4 +1,6 @@
-import type { AgentBoard, Article, CompanyStats, MarketSnapshot, Stance } from './marketData'
+import { useState } from 'react'
+import { DebugLog, DebugToggle } from './DebugLog'
+import type { AgentBoard, AgentLogEntry, AgentRun, Article, CompanyStats, MarketSnapshot, Stance } from './marketData'
 
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 })
 const plain = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -30,10 +32,79 @@ export function StatsStrip({ stats }: { stats: CompanyStats }) {
   )
 }
 
-function Agents({ board }: { board: AgentBoard }) {
+function AiAgents({ run, log, error, ready, onRun }: {
+  run: AgentRun | null; log: AgentLogEntry[]; error: string; ready: boolean; onRun: () => void
+}) {
+  const [debug, setDebug] = useState(false)
+  const running = run?.status === 'running'
+  const votes = (stance: Stance) => run?.agents.filter(agent => agent.stance === stance).length ?? 0
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold">AI debate</h3>
+        <div className="flex items-center gap-4">
+          <DebugToggle checked={debug} onChange={setDebug} />
+          <button type="button" onClick={onRun} disabled={!ready || running}
+            className="rounded-lg bg-up px-3 py-1.5 text-sm font-semibold text-page hover:bg-up/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-up disabled:opacity-50">
+            {running ? 'Running...' : run ? 'Run again' : 'Run AI agents'}
+          </button>
+        </div>
+      </div>
+      {debug && <DebugLog log={log} />}
+      {!run && !error && (
+        <p className="mt-2 text-sm text-muted">Six AI traders take a position, read each other's arguments, then vote. Uses up to 12 AI requests.</p>
+      )}
+      {error && <p role="alert" className="mt-2 text-sm text-down">{error}</p>}
+      {run && (
+        <>
+          <p role="status" className="mt-2 text-sm">
+            {running ? (
+              <span className="text-muted">{run.round === 0 ? 'Waiting to start...' : run.round === 1 ? 'Round 1: taking positions...' : 'Round 2: answering each other...'}</span>
+            ) : run.status === 'failed' ? (
+              <span className="text-down">{run.error}</span>
+            ) : run.consensus && (
+              <>
+                <strong className={`capitalize ${run.consensus === 'split' ? '' : stanceColor[run.consensus]}`}>{run.consensus}</strong>
+                <span className="text-muted"> · {votes('bullish')} bullish, {votes('bearish')} bearish, {votes('neutral')} neutral</span>
+              </>
+            )}
+          </p>
+          {run.agents.length > 0 && (
+            <ul className="mt-2 divide-y divide-line">
+              {run.agents.map(agent => (
+                <li key={agent.name} className="py-2.5">
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="font-medium">{agent.name} <span className="text-xs font-normal text-muted">{agent.style}</span></span>
+                    {agent.stance ? (
+                      <span className={`shrink-0 ${stanceColor[agent.stance]}`}>
+                        <span className="capitalize">{agent.stance}</span> <span className="tabular-nums">{agent.confidence}%</span>
+                      </span>
+                    ) : <span className="shrink-0 text-muted">{agent.error ? 'Failed' : running ? 'Thinking...' : 'No vote'}</span>}
+                  </div>
+                  {agent.stance && agent.firstStance !== agent.stance && (
+                    <p className="mt-1 text-xs text-ink">Changed from {agent.firstStance} after hearing the others</p>
+                  )}
+                  {agent.reason && <p className="mt-1 text-xs leading-relaxed break-words text-muted">{agent.reason}</p>}
+                  {agent.error && <p className="mt-1 text-xs text-down">{agent.error}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {run.finishedAt && (
+            <p className="mt-1 text-xs text-muted">
+              Ran <time dateTime={run.finishedAt}>{newsTime.format(new Date(run.finishedAt))} ET</time> at a price of {plain.format(run.price)}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function RuleAgents({ board }: { board: AgentBoard }) {
   return (
     <>
-      <p className="mt-3 text-sm">
+      <p className="mt-2 text-sm">
         <strong className={`capitalize ${stanceColor[board.consensus]}`}>{board.consensus}</strong>
         <span className="text-muted"> overall · {board.bullish} bullish, {board.bearish} bearish, {board.neutral} neutral</span>
       </p>
@@ -80,7 +151,10 @@ function News({ articles }: { articles: Article[] }) {
   )
 }
 
-export function Research({ snapshot }: { snapshot: MarketSnapshot | null }) {
+export function Research({ snapshot, offline, agentRun, agentLog, agentError, onRunAgents }: {
+  snapshot: MarketSnapshot | null; offline: boolean; agentRun: AgentRun | null; agentLog: AgentLogEntry[]
+  agentError: string; onRunAgents: () => void
+}) {
   const research = snapshot?.research
   const pending = research ? research.error ?? 'Unavailable right now.'
     : snapshot?.error && !snapshot.quote ? snapshot.error : 'Loading...'
@@ -88,11 +162,14 @@ export function Research({ snapshot }: { snapshot: MarketSnapshot | null }) {
     <div className="mt-4 grid items-start gap-4 md:grid-cols-2 xl:mt-6 xl:gap-6">
       <section aria-labelledby="agents" className="min-w-0 rounded-xl border border-line bg-panel p-4 sm:p-5">
         <h2 id="agents" className="font-semibold">Agent positions</h2>
-        <p className="mt-1 text-xs text-muted">
-          {research?.agents?.source === 'mirofish' ? 'From the MiroFish simulation.' : 'Ten trading styles scored by fixed rules, not AI.'} Not advice.
-        </p>
-        {research?.agents ? <Agents board={research.agents} />
-          : <p role="status" className="mt-4 text-sm text-muted">{pending}</p>}
+        <p className="mt-1 text-xs text-muted">Not financial advice.</p>
+        <AiAgents run={agentRun} log={agentLog} error={agentError} ready={!!research && !offline} onRun={onRunAgents} />
+        <div className="mt-5 border-t border-line pt-4">
+          <h3 className="text-sm font-semibold">Rule-based votes</h3>
+          <p className="mt-1 text-xs text-muted">Ten trading styles scored by fixed formulas, not AI.</p>
+          {research?.agents ? <RuleAgents board={research.agents} />
+            : <p role="status" className="mt-2 text-sm text-muted">{pending}</p>}
+        </div>
       </section>
       <section aria-labelledby="news" className="min-w-0 rounded-xl border border-line bg-panel p-4 sm:p-5">
         <h2 id="news" className="font-semibold">News</h2>

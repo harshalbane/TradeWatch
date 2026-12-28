@@ -115,7 +115,7 @@ public class QuotePollerTests
             Requests.Enqueue(path);
             object body = path switch
             {
-                "/internal/us-market-session" => new { sessionDate = "2026-12-24", completedSession = "2026-12-24", isMarketOpen = false, isSettled = true },
+                "/internal/us-market-session" => new { sessionDate = "2026-12-24", completedSession = "2026-12-24", isMarketOpen = false, isSettled = true, closesAt = "2026-12-24T18:00:00Z" },
                 _ when status != HttpStatusCode.OK => new { detail = "Yahoo has no data." },
                 _ when path.Contains("news") && NewsDown => new { detail = "News is down." },
                 _ when path.Contains("news") => new[] { new { title = "Story", summary = "", source = "Wire", url = "https://example.com", publishedAt = (string?)null, sentiment = "" } },
@@ -125,7 +125,7 @@ public class QuotePollerTests
                 _ => new
                 {
                     mic = "XNYS", name = "Example", exchange = "NYSE", sessionDate = "2026-12-24", currency = "USD", prevClose = 10,
-                    candles = new[] { new { time = 1798135140, open = 10, high = 12, low = 9, close = 11 } },
+                    candles = new[] { new { time = 1798135140, open = 10, high = 12, low = 9, close = 11, volume = 100 } },
                 },
             };
             var code = path.EndsWith("us-market-session") ? HttpStatusCode.OK
@@ -156,6 +156,9 @@ public class QuotePollerTests
 
         private sealed class Recorder(IReadOnlyList<string> connections, ChannelWriter<(IReadOnlyList<string>, MarketSnapshot)> writer) : IQuoteUpdates
         {
+            public Task AgentRunUpdated(AgentRun run) => Task.CompletedTask;
+            public Task DayTraderUpdated(DayTraderRun run) => Task.CompletedTask;
+            public Task AgentLogAdded(AgentLogEntry entry) => Task.CompletedTask;
             public Task SnapshotUpdated(MarketSnapshot snapshot)
             {
                 writer.TryWrite((connections, snapshot));

@@ -45,7 +45,7 @@ uv run --no-project --python 3.13 --with requests --with python-dotenv \
 (cd web_app && npm run build && npm run lint)
 ```
 
-The tests don't call Yahoo or an AI provider, so they need no keys. The web app has no automated tests
+The tests don't call Yahoo, StockTwits or an AI provider, so they need no keys. The web app has no automated tests
 yet, so try interface changes in a browser at phone and desktop widths.
 
 ## Where a change belongs
@@ -53,10 +53,10 @@ yet, so try interface changes in a browser at phone and desktop widths.
 | Change | Put it in |
 |---|---|
 | Layout, charts, text on screen | `web_app/src/` |
-| Scheduling, caching, live updates, AI chat | `service_tier/` |
+| Scheduling, caching, live updates, AI chat, AI agents, StockTwits | `service_tier/` |
 | Getting data from Yahoo | `data_service/yahoo.py` or `data_service/research.py` |
 | Indicators and signals | `analysis/pattern_detector.py` |
-| A new source of agent positions | An `IAgentSource` in `service_tier/` |
+| A new team of AI agents | An `IAgentTeam` in `service_tier/` |
 
 ## Design rules
 

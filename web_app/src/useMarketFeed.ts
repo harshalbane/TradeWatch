@@ -1,15 +1,33 @@
-import { HubConnectionBuilder } from '@microsoft/signalr'
-import { useEffect, useState } from 'react'
-import type { Instrument, MarketSnapshot } from './marketData'
+import { HubConnectionBuilder, type HubConnection } from '@microsoft/signalr'
+import { useEffect, useRef, useState } from 'react'
+import type { AgentLogEntry, AgentRun, DayTraderRun, Instrument, MarketSnapshot } from './marketData'
+
+// A newer run replaces the old log, and lines stay in order even if they arrive twice.
+function addLine(log: AgentLogEntry[], entry: AgentLogEntry) {
+  const others = log.filter(line => line.source !== entry.source)
+  const own = log.filter(line => line.source === entry.source)
+  if (own.length > 0 && own[0].run !== entry.run) return entry.run > own[0].run ? [...others, entry] : log
+  if (own.some(line => line.id === entry.id)) return log
+  return [...others, ...[...own, entry].sort((a, b) => a.id - b.id)]
+}
 
 export function useMarketFeed({ ticker, mic }: Instrument) {
   const [snapshot, setSnapshot] = useState<MarketSnapshot | null>(null)
   const [connectionError, setConnectionError] = useState('')
+  const [agentRun, setAgentRun] = useState<AgentRun | null>(null)
+  const [agentLog, setAgentLog] = useState<AgentLogEntry[]>([])
+  const [agentError, setAgentError] = useState('')
+  const [dayTrader, setDayTrader] = useState<DayTraderRun | null>(null)
+  const [dayTraderError, setDayTraderError] = useState('')
+  const active = useRef<HubConnection>(null)
   useEffect(() => {
     const connection = new HubConnectionBuilder().withUrl('/hubs/quotes')
       .withAutomaticReconnect({ nextRetryDelayInMilliseconds: ({ previousRetryCount }) => Math.min(1000 * 2 ** previousRetryCount, 10_000) })
       .build()
+    active.current = connection
     let disposed = false
+    let runEvents = 0
+    let dayTraderEvents = 0
     let retry: ReturnType<typeof setTimeout> | undefined
     let events = 0
 
@@ -19,6 +37,15 @@ export function useMarketFeed({ ticker, mic }: Instrument) {
       if (disposed) return
       setConnectionError('')
       if (before === events) setSnapshot(current)
+      const runsBefore = runEvents
+      const run = await connection.invoke<AgentRun | null>('GetAgentRun')
+      if (!disposed && runsBefore === runEvents) setAgentRun(run)
+      const dayTraderBefore = dayTraderEvents
+      const latest = await connection.invoke<DayTraderRun | null>('GetDayTraderRun')
+      if (!disposed && dayTraderBefore === dayTraderEvents) setDayTrader(latest)
+      const log = await connection.invoke<AgentLogEntry[]>('GetAgentLog')
+      // Lines can arrive while the full log is on its way, so merge instead of replacing.
+      if (!disposed) setAgentLog(current => log.reduce(addLine, current))
     }
 
     async function connect() {
@@ -35,6 +62,17 @@ export function useMarketFeed({ ticker, mic }: Instrument) {
     connection.on('SnapshotUpdated', (update: MarketSnapshot) => {
       events++
       if (!disposed) setSnapshot(update)
+    })
+    connection.on('AgentRunUpdated', (run: AgentRun) => {
+      runEvents++
+      if (!disposed) setAgentRun(run)
+    })
+    connection.on('DayTraderUpdated', (run: DayTraderRun) => {
+      dayTraderEvents++
+      if (!disposed) setDayTrader(run)
+    })
+    connection.on('AgentLogAdded', (entry: AgentLogEntry) => {
+      if (!disposed) setAgentLog(current => addLine(current, entry))
     })
     connection.onreconnecting(() => {
       if (!disposed) setConnectionError('Live service is offline. Retrying...')
@@ -53,5 +91,23 @@ export function useMarketFeed({ ticker, mic }: Instrument) {
       void connection.stop()
     }
   }, [ticker, mic])
-  return { snapshot, connectionError }
+
+  // Progress may arrive before the reply, so the reply only fills in a run we haven't heard about.
+  async function start<T extends { startedAt: string }>(
+    method: string, args: unknown[], setRun: (update: (current: T | null) => T) => void, setError: (message: string) => void,
+  ) {
+    setError('')
+    try {
+      const run = await active.current?.invoke<T>(method, ...args)
+      if (run) setRun(current => current?.startedAt === run.startedAt ? current : run)
+    } catch (error) {
+      const message = error instanceof Error ? error.message.split('HubException: ')[1] : undefined
+      setError(message ?? 'Could not start the run. Try again in a moment.')
+    }
+  }
+  const runAgents = () => void start<AgentRun>('RunAgents', [], setAgentRun, setAgentError)
+  const runDayTrader = (posts: string) =>
+    void start<DayTraderRun>('RunDayTrader', [posts.trim() || null], setDayTrader, setDayTraderError)
+
+  return { snapshot, connectionError, agentLog, agentRun, agentError, runAgents, dayTrader, dayTraderError, runDayTrader }
 }

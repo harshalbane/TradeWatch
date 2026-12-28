@@ -27,7 +27,12 @@ builder.Services.AddSingleton<TickerResearch>();
 builder.Services.AddSingleton<QuotePoller>();
 builder.Services.AddHostedService(services => services.GetRequiredService<QuotePoller>());
 builder.Services.AddSingleton<ILiveQuotes>(services => services.GetRequiredService<QuotePoller>());
-builder.Services.AddTickerChat(builder.Configuration);
+builder.Services.AddSingleton<ITickerWatchers>(services => services.GetRequiredService<QuotePoller>());
+builder.Services.AddAi(builder.Configuration);
+builder.Services.AddSingleton<AgentRuns>();
+builder.Services.AddHostedService(services => services.GetRequiredService<AgentRuns>());
+builder.Services.AddSingleton<DayTraderRuns>();
+builder.Services.AddHostedService(services => services.GetRequiredService<DayTraderRuns>());
 builder.Services.AddSignalR()
     .AddHubOptions<ChatHub>(options => options.MaximumReceiveMessageSize = 256 * 1024);
 builder.Services.AddOpenApi();

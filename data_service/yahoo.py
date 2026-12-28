@@ -29,6 +29,7 @@ class MinuteBar(BaseModel):
     high: FiniteFloat
     low: FiniteFloat
     close: FiniteFloat
+    volume: int
 
 
 class MinuteSession(BaseModel):
@@ -51,6 +52,7 @@ class MarketSession(BaseModel):
     completedSession: date
     isMarketOpen: bool
     isSettled: bool
+    closesAt: datetime
 
 
 def market_session(now: datetime) -> MarketSession:
@@ -62,7 +64,7 @@ def market_session(now: datetime) -> MarketSession:
     settled = now >= close + SETTLE_TIME
     completed = session if settled else calendar.previous_session(session)
     return MarketSession(sessionDate=session.date(), completedSession=completed.date(),
-                         isMarketOpen=now < close, isSettled=settled)
+                         isMarketOpen=now < close, isSettled=settled, closesAt=close.to_pydatetime())
 
 
 @router.get("/us-market-session")
@@ -122,7 +124,8 @@ def intraday(ticker: str, mic: str | None = None) -> MinuteSession:
         currency=currency,
         prevClose=metadata.get("chartPreviousClose"),
         candles=[
-            MinuteBar(time=int(row.Index.timestamp()), open=row.Open, high=row.High, low=row.Low, close=row.Close)
+            MinuteBar(time=int(row.Index.timestamp()), open=row.Open, high=row.High, low=row.Low, close=row.Close,
+                      volume=0 if pd.isna(row.Volume) else int(row.Volume))
             for row in frame.itertuples()
         ],
     )

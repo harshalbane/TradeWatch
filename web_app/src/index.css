@@ -8,6 +8,7 @@
   --color-muted: #a5b4ca;
   --color-up: #54deaf;
   --color-down: #fb8795;
+  --color-thinking: #f2c572;
 }
 
 @layer base {

@@ -36,9 +36,19 @@ internal static class AiServices
 {
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(1);
 
-    public static void AddTickerChat(this IServiceCollection services, IConfiguration configuration)
+    public static void AddAi(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddTransient<TickerBriefing>();
         services.AddTransient<TickerChat>();
+        services.AddTransient<AgentModel>();
+        services.AddTransient<IAgentTeam, AgentDebate>();
+        services.AddTransient<DayTrader>();
+        services.AddHttpClient<ICrowdSource, StockTwits>(client =>
+        {
+            client.BaseAddress = new("https://api.stocktwits.com/api/2/");
+            client.Timeout = TimeSpan.FromSeconds(10);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("TradeWatch/1.1");
+        });
         var options = configuration.GetSection("Ai").Get<AiOptions>() ?? new();
         if (!options.IsConfigured) return;
 
@@ -55,7 +65,11 @@ internal static class AiServices
                 httpOptions: new() { Timeout = (int)RequestTimeout.TotalMilliseconds }).AsIChatClient(options.Model)
                 // Without thinking, the small Gemini models get simple price comparisons wrong.
                 .AsBuilder()
-                .ConfigureOptions(chat => chat.Reasoning = new() { Effort = ReasoningEffort.Medium })
+                .ConfigureOptions(chat => chat.Reasoning = new()
+                {
+                    Effort = chat.Reasoning?.Effort ?? ReasoningEffort.Medium,
+                    Output = chat.Reasoning?.Output,
+                })
                 .Build();
         }
         return new OpenAIClient(

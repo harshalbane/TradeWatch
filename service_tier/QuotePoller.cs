@@ -12,10 +12,10 @@ public sealed record QuoteResponse(string Ticker, string Mic, string? Name, stri
     DateTimeOffset CheckedAt);
 
 /// <summary>One intraday candle with a Unix timestamp in seconds.</summary>
-public sealed record MinuteCandle(long Time, double Open, double High, double Low, double Close);
+public sealed record MinuteCandle(long Time, double Open, double High, double Low, double Close, long Volume);
 
 /// <summary>Minute candles for one trading session.</summary>
-public sealed record IntradaySession(DateOnly SessionDate, MinuteCandle[] Candles);
+public sealed record IntradaySession(DateOnly SessionDate, MinuteCandle[] Candles, DateTimeOffset ClosesAt);
 
 /// <summary>Whether the worker has tried to refresh stored daily bars, and the last day it stored.</summary>
 public sealed record HistoryStatus(bool Checked, DateOnly? Through, string? Error);
@@ -45,16 +45,29 @@ internal interface ILiveQuotes
 
     /// <summary>Returns the ticker's news, figures and agent positions, or null if they haven't loaded.</summary>
     Research? GetResearch(QuoteInstrument instrument);
+
+    /// <summary>Returns the latest session's minute candles, or null if they haven't loaded.</summary>
+    IntradaySession? GetIntraday(QuoteInstrument instrument);
+}
+
+/// <summary>Finds the dashboards watching a ticker.</summary>
+internal interface ITickerWatchers
+{
+    /// <summary>Returns what a connection is watching, or null if it isn't watching anything.</summary>
+    MarketSnapshot? GetWatched(string connectionId);
+
+    /// <summary>Returns the connections watching a ticker.</summary>
+    string[] GetConnections(string ticker);
 }
 
 internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache, TickerResearch research,
     IHubContext<QuoteHub, IQuoteUpdates> hub, ILogger<QuotePoller> logger)
-    : BackgroundService, ILiveQuotes
+    : BackgroundService, ILiveQuotes, ITickerWatchers
 {
     private sealed record MinuteSession(string Mic, string? Name, string? Exchange, DateOnly SessionDate,
         string Currency, decimal? PrevClose, MinuteCandle[] Candles);
     private sealed record StoredHistory(string Mic, DateOnly? Through);
-    private sealed record MarketSession(DateOnly SessionDate, DateOnly CompletedSession, bool IsMarketOpen, bool IsSettled);
+    private sealed record MarketSession(DateOnly SessionDate, DateOnly CompletedSession, bool IsMarketOpen, bool IsSettled, DateTimeOffset ClosesAt);
 
     private sealed class Feed(QuoteInstrument instrument)
     {
@@ -107,13 +120,21 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
         lock (gate) watchers.Remove(connectionId);
     }
 
+    public MarketSnapshot? GetWatched(string connectionId)
+    {
+        lock (gate) return watchers.TryGetValue(connectionId, out var instrument) ? feeds[instrument].Snapshot : null;
+    }
+
+    public string[] GetConnections(string ticker)
+    {
+        lock (gate) return watchers.Where(watcher => watcher.Value.Ticker == ticker).Select(watcher => watcher.Key).ToArray();
+    }
+
     public (bool IsWatched, QuoteResponse? Quote) GetQuote(QuoteInstrument instrument)
     {
         lock (gate)
         {
-            var snapshots = watchers.Values.Select(watched => feeds[watched].Snapshot)
-                .Where(snapshot => snapshot.Ticker == instrument.Ticker
-                    && (instrument.Mic is null || snapshot.Mic == instrument.Mic)).ToArray();
+            var snapshots = Watched(instrument).ToArray();
             var quote = snapshots.Select(snapshot => snapshot.Quote).OfType<QuoteResponse>().MaxBy(q => q.CheckedAt);
             return (snapshots.Length > 0,
                 quote is not null && DateTimeOffset.UtcNow - quote.CheckedAt <= TimeSpan.FromMinutes(6) ? quote : null);
@@ -124,14 +145,18 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
 
     public Research? GetResearch(QuoteInstrument instrument)
     {
-        lock (gate)
-        {
-            return watchers.Values.Select(watched => feeds[watched].Snapshot)
-                .Where(snapshot => snapshot.Ticker == instrument.Ticker
-                    && (instrument.Mic is null || snapshot.Mic == instrument.Mic))
-                .Select(snapshot => snapshot.Research).OfType<Research>().MaxBy(found => found.CheckedAt);
-        }
+        lock (gate) return Watched(instrument).Select(snapshot => snapshot.Research).OfType<Research>().MaxBy(found => found.CheckedAt);
     }
+
+    public IntradaySession? GetIntraday(QuoteInstrument instrument)
+    {
+        lock (gate) return Watched(instrument).Where(snapshot => snapshot.Intraday is not null).MaxBy(snapshot => snapshot.Quote?.CheckedAt)?.Intraday;
+    }
+
+    /// <summary>Finds the snapshots of a ticker. Call it while holding the lock.</summary>
+    private IEnumerable<MarketSnapshot> Watched(QuoteInstrument instrument) =>
+        watchers.Values.Select(watched => feeds[watched].Snapshot).Where(snapshot => snapshot.Ticker == instrument.Ticker
+            && (instrument.Mic is null || snapshot.Mic == instrument.Mic));
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -238,7 +263,7 @@ internal sealed class QuotePoller(IHttpClientFactory clients, HybridCache cache,
             Quote = new(feed.Instrument.Ticker, session.Mic, session.Name, session.Exchange, session.Currency, price,
                 previous, change, change / previous * 100, DateTimeOffset.FromUnixTimeSeconds(last.Time),
                 market.IsMarketOpen, DateTimeOffset.UtcNow),
-            Intraday = new(session.SessionDate, session.Candles),
+            Intraday = new(session.SessionDate, session.Candles, market.ClosesAt),
             Error = null,
         });
         feed.FinalSession = market.IsSettled ? market.SessionDate : null;

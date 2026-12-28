@@ -1,5 +1,3 @@
-using System.ClientModel;
-using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -20,6 +18,7 @@ public class TickerChatTests
         Assert.Equal("Looks fine.", string.Concat(chunks.Select(chunk => chunk.Text)));
         var system = model.Requests.Single()[0].Text;
         Assert.Contains("12.34 USD at 2026-12-24 18:00 UTC. The market is closed", system);
+        Assert.Contains("Where the price is now: 12.34 is 1.3% below SMA20 (12.50), 23.4% above SMA50 (10.00).", system);
         Assert.Contains("- 2026-12-23 09:00 UTC, Wire: Example wins contract", system);
         Assert.Contains("- MACD Bullish Cross (bullish): MACD 1 > 0", system);
     }
@@ -79,49 +78,10 @@ public class TickerChatTests
 
     private static async Task<List<ChatChunk>> Ask(IChatClient? model, ChatTurn[] turns)
     {
-        var chat = new TickerChat(new FakeData(), new FakeQuotes(), NullLogger<TickerChat>.Instance, model);
+        var chat = new TickerChat(Fakes.Briefing(), NullLogger<TickerChat>.Instance, model);
         var chunks = new List<ChatChunk>();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         await foreach (var chunk in chat.Ask(Instrument, turns, timeout.Token)) chunks.Add(chunk);
         return chunks;
-    }
-
-    private sealed class FakeQuotes : ILiveQuotes
-    {
-        public QuoteResponse GetLatest(QuoteInstrument instrument) => new("ABC", "XNYS", "Example", "NYSE", "USD", 12.34m,
-            12m, 0.34m, 2.83m, new(2026, 12, 24, 18, 0, 0, TimeSpan.Zero), false, DateTimeOffset.UtcNow);
-
-        public Research GetResearch(QuoteInstrument instrument) => new(null,
-            [new("Example wins contract", "", "Wire", "https://example.com", new(2026, 12, 23, 9, 0, 0, TimeSpan.Zero), "")],
-            null, DateTimeOffset.UtcNow, null);
-    }
-
-    private sealed class FakeData : IMarketData
-    {
-        public ValueTask<Bar[]> GetBarsAsync(string ticker, string mic, string period, CancellationToken cancellationToken) =>
-            new([new Bar(new(2026, 12, 24), 10, 13, 9, 12, 100)]);
-
-        public ValueTask<SignalsResponse> GetSignalsAsync(string ticker, string mic, string period, CancellationToken cancellationToken) =>
-            new(new SignalsResponse([new("MACD Bullish Cross", "", true, "MACD 1 > 0", "", "", "")], 12));
-    }
-
-    private sealed class FakeModel(Func<IList<ChatMessage>, ChatResponseUpdate[]> reply, Exception? failure = null) : IChatClient
-    {
-        public List<IList<ChatMessage>> Requests { get; } = [];
-
-        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages,
-            ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
-        {
-            var request = messages.ToList();
-            Requests.Add(request);
-            await Task.Yield();
-            foreach (var update in reply(request)) yield return update;
-            if (failure is not null) throw failure;
-        }
-
-        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public object? GetService(Type serviceType, object? serviceKey = null) => null;
-        public void Dispose() { }
     }
 }

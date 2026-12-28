@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 740" width="1000" height="740" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
 <title id="t">TradeWatch containers</title>
-<desc id="d">Inside TradeWatch, the web app talks to the C# service tier, which talks to the Python data service, which stores daily bars. The service tier calls an AI provider and the data service calls Yahoo Finance. A history store and an agent simulation are planned.</desc>
+<desc id="d">Inside TradeWatch, the web app talks to the C# service tier, which talks to the Python data service, which stores daily bars. The service tier calls an AI provider and StockTwits, and the data service calls Yahoo Finance. A history store and an agent simulation are planned.</desc>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8fa0b8"/></marker></defs>
 <rect width="1000" height="740" rx="12" fill="#0b111b"/>
 <rect x="182" y="16" width="636" height="668" rx="12" fill="none" stroke="#6b7a90" stroke-width="1.5"/>
@@ -28,7 +28,7 @@
 <text x="500" y="384" font-size="12" fill="#a5b4ca" font-weight="400" text-anchor="middle">[JSON/HTTP]</text>
 <path d="M585 326 L585 371 L874 371" fill="none" stroke="#8fa0b8" stroke-width="1.5" marker-end="url(#a)"/>
 <rect x="712.9" y="354" width="54.199999999999996" height="35" fill="#0b111b"/>
-<text x="740" y="368" font-size="12.5" fill="#dbe4f0" font-weight="400" text-anchor="middle">Chat</text>
+<text x="740" y="368" font-size="12.5" fill="#dbe4f0" font-weight="400" text-anchor="middle">Prompts</text>
 <text x="740" y="384" font-size="12" fill="#a5b4ca" font-weight="400" text-anchor="middle">[HTTPS]</text>
 <path d="M610 460 L874 460" fill="none" stroke="#8fa0b8" stroke-width="1.5" marker-end="url(#a)"/>
 <rect x="712.9" y="443" width="54.199999999999996" height="35" fill="#0b111b"/>
@@ -38,6 +38,10 @@
 <rect x="443.2" y="526" width="113.6" height="35" fill="#0b111b"/>
 <text x="500" y="540" font-size="12.5" fill="#dbe4f0" font-weight="400" text-anchor="middle">Reads and writes</text>
 <text x="500" y="556" font-size="12" fill="#a5b4ca" font-weight="400" text-anchor="middle">[SQL]</text>
+<path d="M585 238 L585 205 L934 205 L934 252" fill="none" stroke="#8fa0b8" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="698.0" y="188" width="84" height="35" fill="#0b111b"/>
+<text x="740" y="202" font-size="12.5" fill="#dbe4f0" font-weight="400" text-anchor="middle">Reads posts</text>
+<text x="740" y="218" font-size="12" fill="#a5b4ca" font-weight="400" text-anchor="middle">[HTTPS]</text>
 <rect x="8.0" y="90" width="116" height="72" rx="8" fill="#2a2450" stroke="#9d92f5" stroke-width="1.5"/>
 <text x="66" y="122.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">Trader</text>
 <text x="66" y="140.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[Person]</text>
@@ -48,8 +52,8 @@
 <rect x="390.0" y="238" width="220" height="88" rx="8" fill="#12304d" stroke="#4da3e8" stroke-width="1.5"/>
 <text x="500" y="260.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">Service tier</text>
 <text x="500" y="278.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[ASP.NET Core, C#]</text>
-<text x="500" y="296.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">Worker, caching, live</text>
-<text x="500" y="314.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">updates and AI chat</text>
+<text x="500" y="296.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">Worker, live updates, AI</text>
+<text x="500" y="314.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">chat and AI agents</text>
 <path d="M194.0 247v70a68.0 9 0 0 0 136 0v-70" fill="#3a2a12" stroke="#f0a94b" stroke-width="1.5" stroke-dasharray="6 4"/><ellipse cx="262" cy="247" rx="68.0" ry="9" fill="#3a2a12" stroke="#f0a94b" stroke-width="1.5" stroke-dasharray="6 4"/>
 <text x="262" y="276.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">History store</text>
 <text x="262" y="294.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[SQLite, planned]</text>
@@ -57,8 +61,8 @@
 <rect x="670.0" y="238" width="136" height="88" rx="8" fill="#3a2a12" stroke="#f0a94b" stroke-width="1.5" stroke-dasharray="6 4"/>
 <text x="738" y="260.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">Agent simulation</text>
 <text x="738" y="278.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[MiroFish, planned]</text>
-<text x="738" y="296.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">AI agents that</text>
-<text x="738" y="314.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">debate a ticker</text>
+<text x="738" y="296.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">A simulated crowd</text>
+<text x="738" y="314.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">reacts to a ticker</text>
 <rect x="390.0" y="416" width="220" height="88" rx="8" fill="#12304d" stroke="#4da3e8" stroke-width="1.5"/>
 <text x="500" y="438.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">Data service</text>
 <text x="500" y="456.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[Python, FastAPI]</text>
@@ -68,6 +72,9 @@
 <text x="500" y="620.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">Bar store</text>
 <text x="500" y="638.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[DuckDB, Parquet]</text>
 <text x="500" y="656.0" font-size="13" fill="#dbe4f0" font-weight="400" text-anchor="middle">Daily price history</text>
+<rect x="874.0" y="252" width="120" height="60" rx="8" fill="#252d3a" stroke="#8a97aa" stroke-width="1.5"/>
+<text x="934" y="278.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">StockTwits</text>
+<text x="934" y="296.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[External]</text>
 <rect x="874.0" y="341" width="120" height="60" rx="8" fill="#252d3a" stroke="#8a97aa" stroke-width="1.5"/>
 <text x="934" y="367.0" font-size="14.5" fill="#edf2fb" font-weight="700" text-anchor="middle">AI provider</text>
 <text x="934" y="385.0" font-size="12.5" fill="#c3cede" font-weight="400" text-anchor="middle" font-style="italic">[External]</text>

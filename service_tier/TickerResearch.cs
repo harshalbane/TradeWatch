@@ -12,7 +12,7 @@ public sealed record CompanyStats(string? Sector, string? Industry, double? Mark
 public sealed record AgentPosition(string Name, string Horizon, string Profile, string Stance, int Confidence,
     string Reason, string Playbook);
 
-/// <summary>All agents' views. Source is "local" for the rule-based personas or "mirofish" for the simulation.</summary>
+/// <summary>The rule-based personas' views. Source is always "local".</summary>
 public sealed record AgentBoard(string Source, string Consensus, int Confidence, int Bullish, int Bearish, int Neutral,
     string Guidance, AgentPosition[] Agents);
 
@@ -22,7 +22,7 @@ public sealed record Research(CompanyStats? Stats, Article[]? News, AgentBoard? 
 /// <summary>What agents are told about a ticker before they take a position.</summary>
 internal sealed record AgentRequest(decimal Price, decimal? ChangePct, CompanyStats? Stats, Article[] News);
 
-/// <summary>Produces agent positions. MiroFish can replace the rule-based source behind this interface.</summary>
+/// <summary>Scores agent positions quickly enough to refresh with the news. Slower AI teams implement IAgentTeam.</summary>
 internal interface IAgentSource
 {
     Task<AgentBoard> GetAsync(string ticker, string mic, AgentRequest request, CancellationToken cancellationToken);
