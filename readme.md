@@ -1,8 +1,10 @@
 <div align="center">
 
-<img width="640" alt="TradeWatch" src="https://github.com/user-attachments/assets/2dccbfa9-98d4-4e21-9d32-e841886085aa" />
+<img src="web_app/public/logo.svg" width="180" alt="TradeWatch logo: a magnifying glass over rising bars">
 
-**Live prices, technical signals, news and AI chat for any US stock or ETF, running on your own computer.**
+<h1>TradeWatch</h1>
+
+**Live prices, technical signals, news and AI traders for any US stock or ETF, running on your own computer.**
 
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
@@ -128,9 +130,8 @@ low. The reasons behind this design, and the full target architecture, are in
 | `service_tier/` | C# service: worker, caching, SignalR, AI chat, AI debate and AI day trader |
 | `service_tier.Tests/` | C# tests |
 | `data_service/` | Python service: Yahoo adapter, bar store and its tests |
-| `analysis/` | Indicators, news and agent rules, shared with the old desktop app |
+| `analysis/` | Indicators, news and rule-based votes, used by the data service |
 | `dev.sh` | Starts all three services |
-| `main.py`, `ui/`, `config.py` | [Old desktop app](#the-old-desktop-app) |
 
 ## API
 
@@ -185,21 +186,6 @@ Contributions are welcome, from bug reports to new features.
 | "AI isn't set up yet" | Follow [Turn on the AI features](#turn-on-the-ai-features) and restart |
 | "StockTwits couldn't be read" | Try again later, or paste some posts and run it again |
 | "The AI model is overloaded" | Try again shortly, or set `Ai:Model` to another model |
-
-## The old desktop app
-
-TradeWatch began as a PyQt6 desktop app. It's being replaced by the web dashboard and only gets
-fixes, but it still has AI reports and an optional connection to a MiroFish server. To run it:
-
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env     # then add your own keys
-python main.py
-```
-
-Its settings are explained in [.env.example](.env.example). On Windows, `run.bat` starts it.
 
 ## Security
 

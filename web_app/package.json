@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^6.0.1",
+    "@fontsource/chakra-petch": "^6.0.1",
     "@microsoft/signalr": "^10.0.0",
     "lightweight-charts": "^5.4.0",
     "react": "^19.3.1",

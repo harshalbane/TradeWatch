@@ -1,5 +1,5 @@
 """
-MiroFish-inspired local multi-agent stance engine.
+Rule-based trading styles.
 
 Builds a small swarm of strategy personas that vote bullish/bearish/neutral
 from the latest technical signals, trend context, and news sentiment.
@@ -199,6 +199,9 @@ def build_agent_positions(
         diff_pct = abs(p - s) / s * 100 if s > 0 else 0
         return f"{label} ${s:.2f} ({rel} by {diff_pct:.1f}%)"
 
+    def _lean(edge):
+        return "positive" if edge > 0 else "negative" if edge < 0 else "neither way"
+
     def _sig_summary():
         bull_types = [s.get("type","") for s in signals if s.get("bullish") is True][:3]
         bear_types = [s.get("type","") for s in signals if s.get("bullish") is False][:3]
@@ -222,7 +225,7 @@ def build_agent_positions(
             "reason": (
                 f"Price ${px:.2f} ({chg:+.2f}% today). "
                 f"{_ma_txt(px, s20, 'SMA20')}; {_ma_txt(px, s50, 'SMA50')}; {_ma_txt(px, s200, 'SMA200')}. "
-                f"Trend edge {trd['trend_edge']:+.2f}. {_sig_summary()}."
+                f"{_sig_summary()}."
             ),
         },
         {
@@ -231,9 +234,9 @@ def build_agent_positions(
             "profile": "Looks for overstretched moves and snap-back setups. Fades extreme momentum when price is far from mean.",
             "score": mean_rev_score,
             "reason": (
-                f"Daily move {chg:+.2f}% → momentum edge {trd['momentum_edge']:+.2f}. "
+                f"Daily move {chg:+.2f}%. "
                 f"ATR {atrp:.2f}% of price suggests {'high' if atrp > 3 else 'moderate' if atrp > 1.5 else 'low'} volatility. "
-                f"Reversal signal balance {sig['edge']:+.2f}. "
+                f"{_sig_summary()}. "
                 f"{'Overextended — watching for reversal.' if abs(chg) > 3 else 'No clear overextension yet.'}"
             ),
         },
@@ -243,7 +246,7 @@ def build_agent_positions(
             "profile": "Weights catalysts and headline sentiment first. News edge dominates when signal is strong.",
             "score": news_score,
             "reason": (
-                f"News edge {nws['edge']:+.2f}: {int(nws['pos'])} positive vs {int(nws['neg'])} negative cues from {len(news_items)} articles. "
+                f"News leans {_lean(nws['edge'])} across {len(news_items)} articles. "
                 f"Top stories: {_news_summary()}."
             ),
         },
@@ -253,10 +256,9 @@ def build_agent_positions(
             "profile": "Favors controlled exposure and confirmation before committing size. Reduces position in high-instability environments.",
             "score": risk_score,
             "reason": (
-                f"Risk composite {risk_score:+.2f}. "
-                f"ATR {atrp:.2f}%/day, vol {volr:.2f}x avg, beta {beta_:.2f}, instability {inst:.2f}. "
+                f"ATR {atrp:.2f}%/day, vol {volr:.2f}x avg, beta {beta_:.2f}. "
                 f"{'Elevated risk — reduce size.' if inst > 0.5 else 'Risk within normal range — normal sizing OK.'} "
-                f"Trend {trd['trend_edge']:+.2f}, news {nws['edge']:+.2f}."
+                f"Trend leans {_lean(trd['trend_edge'])}, news leans {_lean(nws['edge'])}."
             ),
         },
         {
@@ -266,7 +268,7 @@ def build_agent_positions(
             "score": vol_score,
             "reason": (
                 f"Volume {volr:.2f}x average — {'elevated participation' if volr > 1.5 else 'normal flow' if volr > 0.8 else 'thin tape'}. "
-                f"Vol/Bollinger signal {vol_signal:+.2f}. Momentum {trd['momentum_edge']:+.2f}. "
+                f"Volume and Bollinger signals lean {_lean(vol_signal)}. Daily move {chg:+.2f}%. "
                 f"ATR {atrp:.2f}% — {'wide bars, large moves expected' if atrp > 3 else 'normal range'}."
             ),
         },
@@ -276,8 +278,7 @@ def build_agent_positions(
             "profile": "Targets price expansion through resistance/support with volume confirmation. Requires both structural edge and participation.",
             "score": breakout_score,
             "reason": (
-                f"Breakout score {breakout_score:+.2f}. "
-                f"Trend edge {trd['trend_edge']:+.2f}, tech signals {sig['edge']:+.2f}, vol {volr:.2f}x. "
+                f"Trend leans {_lean(trd['trend_edge'])}. Volume {volr:.2f}x average. "
                 f"{_sig_summary()}. "
                 f"{'Volume confirms breakout thesis.' if volr > 1.3 else 'Volume not yet confirming — wait for expansion.'}"
             ),
@@ -288,9 +289,8 @@ def build_agent_positions(
             "profile": "Defends against trading against market structure. Avoids entries when MA stack is misaligned or instability is high.",
             "score": structure_score,
             "reason": (
-                f"Structure score {structure_score:+.2f}. "
                 f"MA alignment: {_ma_txt(px, s20, 'SMA20')}, {_ma_txt(px, s50, 'SMA50')}. "
-                f"Instability {inst:.2f} ({'high — avoid size' if inst > 0.6 else 'manageable'}). "
+                f"Volatility is {'high — avoid size' if inst > 0.6 else 'manageable'}. "
                 f"{'Trend stack intact — structure favorable.' if trd['trend_edge'] > 0.3 else 'Weak trend stack — caution.' if trd['trend_edge'] < -0.3 else 'Mixed MA alignment.'}"
             ),
         },
@@ -300,8 +300,8 @@ def build_agent_positions(
             "profile": "Follows immediate directional acceleration. Enters on confirmed momentum and exits when rate of change fades.",
             "score": momentum_score,
             "reason": (
-                f"Daily momentum {chg:+.2f}% → edge {trd['momentum_edge']:+.2f}. "
-                f"Tech signal edge {sig['edge']:+.2f}. "
+                f"Daily move {chg:+.2f}%. "
+                f"{_sig_summary()}. "
                 f"{'Strong directional momentum — chase with tight stop.' if abs(trd['momentum_edge']) > 0.5 else 'Weak momentum — wait for acceleration before entry.'}"
             ),
         },
@@ -311,10 +311,9 @@ def build_agent_positions(
             "profile": "Looks for scalp windows from volume spikes and momentum alignment. Exits quickly when edge fades.",
             "score": scalp_score,
             "reason": (
-                f"Scalp score {scalp_score:+.2f}. "
                 f"Vol {volr:.2f}x avg → {'good liquidity window' if volr > 1.2 else 'thin — wider spreads expected'}. "
                 f"ATR {atrp:.2f}%/day → avg candle ~${px * atrp / 100:.2f}. "
-                f"Momentum {trd['momentum_edge']:+.2f}. {'Scalp conditions favorable.' if volr > 1.1 and abs(trd['momentum_edge']) > 0.2 else 'Marginal scalp setup.'}"
+                f"Daily move {chg:+.2f}%. {'Scalp conditions favorable.' if volr > 1.1 and abs(trd['momentum_edge']) > 0.2 else 'Marginal scalp setup.'}"
             ),
         },
         {
@@ -323,8 +322,8 @@ def build_agent_positions(
             "profile": "Acts fast when narrative direction aligns with tape direction. Fades or amplifies based on news + price agreement.",
             "score": event_score,
             "reason": (
-                f"Catalyst edge {nws['edge']:+.2f} (pos {int(nws['pos'])} / neg {int(nws['neg'])}). "
-                f"Momentum {trd['momentum_edge']:+.2f}. "
+                f"News leans {_lean(nws['edge'])}. "
+                f"Daily move {chg:+.2f}%. "
                 f"{'News and price aligned — strong catalyst setup.' if nws['edge'] * trd['momentum_edge'] > 0 else 'News and price diverging — conflicted setup, wait for resolution.'} "
                 f"Top: {_news_summary()[:80]}."
             ),
@@ -340,26 +339,25 @@ def build_agent_positions(
         stance = _stance(score)
         agent["stance"] = stance
         # Build level-specific playbook using SMA levels
-        support_level   = max(v for v in [s20, s50, s200] if 0 < v < px) if any(0 < v < px for v in [s20, s50, s200]) else (px * 0.98)
-        resistance_level = min(v for v in [s20, s50, s200] if v > px) if any(v > px for v in [s20, s50, s200]) else (px * 1.02)
-        stop_level = support_level * 0.995 if stance == "bullish" else resistance_level * 1.005
+        below = [level for level in (s20, s50, s200) if 0 < level < px]
+        above = [level for level in (s20, s50, s200) if level > px]
+        support = f"${max(below):.2f}" if below else None
+        resistance = f"${min(above):.2f}" if above else None
         if stance == "bullish":
             agent["playbook"] = (
-                f"Entry: pullback toward ${support_level:.2f} support. "
-                f"Target: ${resistance_level:.2f} resistance. "
-                f"Stop: below ${stop_level:.2f} (SMA break)."
+                (f"Entry: pullback toward {support} support. Stop: just below it. " if support
+                 else "No moving average sits below the price to use as support. ")
+                + (f"Target: {resistance} resistance." if resistance else "No moving average sits above the price to use as a target.")
             )
         elif stance == "bearish":
             agent["playbook"] = (
-                f"Entry: failed rally near ${resistance_level:.2f}. "
-                f"Target: ${support_level:.2f} support. "
-                f"Stop: above ${stop_level:.2f} (reclaim + hold)."
+                (f"Entry: failed rally near {resistance}. Stop: just above it. " if resistance
+                 else "No moving average sits above the price to use as resistance. ")
+                + (f"Target: {support} support." if support else "No moving average sits below the price to use as a target.")
             )
         else:
-            agent["playbook"] = (
-                f"Wait: watch ${support_level:.2f} (support) and ${resistance_level:.2f} (resistance). "
-                f"Enter on confirmed break/reclaim of either level."
-            )
+            levels = " and ".join(level for level in (support and f"{support} (support)", resistance and f"{resistance} (resistance)") if level)
+            agent["playbook"] = f"Wait for a confirmed break or reclaim. Watch {levels}." if levels else "Wait. There are no moving averages to watch yet."
         if stance == "bullish":
             bullish_votes += 1
         elif stance == "bearish":
@@ -377,44 +375,9 @@ def build_agent_positions(
     else:
         guidance = "Mixed board; wait for confirmation before directional exposure."
 
-    top_signals = []
-    for s in signals[:8]:
-        top_signals.append({
-            "type": str(s.get("type", "Signal")),
-            "short": str(s.get("short", "")),
-            "bullish": s.get("bullish"),
-        })
-
-    if consensus == "bullish":
-        consensus_action = "Bias Buy"
-    elif consensus == "bearish":
-        consensus_action = "Bias Sell"
-    else:
-        consensus_action = "Wait"
-
     return {
-        "ticker": ticker,
-        "source": "local-swarm",
         "consensus": consensus,
-        "consensus_action": consensus_action,
-        "consensus_score": round(avg_score, 3),
-        "votes": {
-            "bullish": bullish_votes,
-            "bearish": bearish_votes,
-            "neutral": neutral_votes,
-        },
-        "summary": {
-            "signal_bulls": round(sig["bulls"], 2),
-            "signal_bears": round(sig["bears"], 2),
-            "news_pos": round(nws["pos"], 2),
-            "news_neg": round(nws["neg"], 2),
-            "change_pct": round(trd["change_pct"], 2),
-            "atr_pct": round(rsk["atr_pct"] * 100, 2),
-            "vol_ratio": round(rsk["vol_ratio"], 2),
-            "beta": round(rsk["beta"], 2),
-            "instability": round(rsk["instability"], 2),
-        },
+        "votes": {"bullish": bullish_votes, "bearish": bearish_votes, "neutral": neutral_votes},
         "guidance": guidance,
-        "top_signals": top_signals,
         "agents": agents,
     }

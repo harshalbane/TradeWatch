@@ -7,8 +7,6 @@ Bollinger Band signals, pivot support/resistance, candlestick patterns.
 """
 
 from typing import Any, Dict, List, Optional
-import io
-import contextlib
 
 import pandas as pd
 
@@ -25,34 +23,6 @@ def _safe_float(val) -> Optional[float]:
         return None if pd.isna(f) else f
     except Exception:
         return None
-
-
-def fetch_ohlcv(ticker: str, period: str = "3mo", interval: str = "1d") -> pd.DataFrame:
-    """Fetch OHLCV data from yfinance and return a clean DataFrame."""
-    import yfinance as yf
-
-    try:
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            t = yf.Ticker(ticker)
-            df = t.history(period=period, interval=interval, timeout=15)
-        df = df.dropna(subset=["Open", "High", "Low", "Close"])
-        return df
-    except Exception as e:
-        print(f"[PatternDetector] Error fetching {ticker}: {e}")
-        return pd.DataFrame()
-
-
-def detect_signals(ticker: str, period: str = "3mo", interval: str = "1d") -> Dict[str, Any]:
-    """
-    Detect technical signals and patterns for a ticker.
-
-    Returns a dict with:
-      - signals: list of signal dicts (type, icon, bullish, value, short, explanation, action)
-      - df: OHLCV DataFrame with computed indicator columns
-      - current_price: last close price
-      - error: error message if data fetch failed
-    """
-    return detect_signals_from_bars(fetch_ohlcv(ticker, period=period, interval=interval))
 
 
 def detect_signals_from_bars(df: pd.DataFrame) -> Dict[str, Any]:

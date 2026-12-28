@@ -17,105 +17,29 @@ ticker, which is the distinguishing feature of the project.
 
 ## Current state
 
-Working Python desktop app, ~9,350 LOC:
-
-| Area | Files | Status |
+| Area | Where | Notes |
 |---|---|---|
-| UI | `ui/overlay.py` (2,486), `ui/chart_widget.py` (1,869) | **Being replaced** |
-| AI harness | `analysis/ai_analyzer.py` (879) | Logic ports to C# |
-| Signals | `analysis/pattern_detector.py` (878) | **Keep as-is** |
-| MiroFish bridge | `analysis/mirofish_bridge.py` (765) | Client ports to C# |
-| Orchestration | `main.py` (608) | Replaced by C# tier |
-| MCP client | `analysis/tradingview_mcp.py` (534) | Replaced by official C# SDK |
-| Agent scoring | `analysis/agent_positions.py` (430) | **Keep as-is** |
-| News | `analysis/news.py` (357) | **Keep as-is** |
-| Market data | `data/stocks.py` (192) | **Keep**, rework to read local store |
+| Web app | `web_app/` | React dashboard, rendering only |
+| Service tier | `service_tier/` | Worker, caching, live updates, AI chat, debate and day trader |
+| Data service | `data_service/` | Yahoo adapter and bar store |
+| Signals, news, rule-based votes | `analysis/` | **Keep in Python** |
+| MiroFish client | `analysis/mirofish_bridge.py` | Tested but not connected yet. Its logic ports to C# |
+
+The project began as a PyQt6 desktop app, which has been removed. It is still in the git history.
 
 ---
 
 ## C4 level 1 — system context
 
-What TradeWatch is and what it talks to. TradeWatch is one box at this level.
-
-```mermaid
-flowchart TB
-    trader["<b>Trader</b><br/><i>[Person]</i><br/>Researches a ticker before taking a position"]
-
-    tw["<b>TradeWatch</b><br/><i>[Software System]</i><br/>Signals, news and multi-agent<br/>positions for a ticker"]
-
-    md["<b>Market data provider</b><br/><i>[External System]</i><br/>Historical and intraday OHLCV"]
-    ai["<b>AI providers</b><br/><i>[External System]</i><br/>Anthropic, Azure OpenAI"]
-    inf["<b>Inference provider</b><br/><i>[External System]</i><br/>Hosted qwen2.5:32b"]
-    mcp["<b>TradingView MCP</b><br/><i>[External System]</i><br/>Chart and screener tools"]
-
-    trader -->|"Asks about a ticker<br/>[HTTPS]"| tw
-    tw -->|"Bulk-loads bars on a schedule<br/>[HTTPS]"| md
-    tw -->|"Chat and report generation<br/>[HTTPS]"| ai
-    tw -->|"Agent reasoning<br/>[OpenAI-compatible HTTPS]"| inf
-    tw -->|"Invokes tools<br/>[MCP over stdio]"| mcp
-
-    classDef person fill:#EEEDFE,stroke:#534AB7,color:#26215C
-    classDef system fill:#E6F1FB,stroke:#185FA5,color:#042C53
-    classDef ext fill:#EFEFEF,stroke:#878787,color:#2C2C2C,stroke-dasharray:4 3
-    class trader person
-    class tw system
-    class md,ai,inf,mcp ext
-```
-
-**Key** — purple: person. Blue: the system we build. Grey dashed: external systems we
-do not own. Arrows point from caller to callee and are labelled with intent and protocol.
-
----
+![TradeWatch and the systems it talks to](docs/architecture-context.svg)
 
 ## C4 level 2 — containers
 
-Inside TradeWatch. A container is anything separately runnable — an app, a service, a
-data store. Nothing here is a class.
+A container is anything separately runnable: an app, a service or a data store.
 
-```mermaid
-flowchart TB
-    trader["<b>Trader</b><br/><i>[Person]</i>"]
+![The parts inside TradeWatch](docs/architecture-containers.svg)
 
-    subgraph tw[TradeWatch]
-        web["<b>Web app</b><br/><i>[React, TypeScript, Vite]</i><br/>Chart, signals, chat.<br/>Renders only"]
-        api["<b>Service tier</b><br/><i>[ASP.NET Core]</i><br/>Caching, scheduling, SignalR,<br/>AI harness, MCP client"]
-        data["<b>Data service</b><br/><i>[Python, FastAPI]</i><br/>Indicators and news.<br/>Reads the bar store"]
-        bars[("<b>Bar store</b><br/><i>[DuckDB over Parquet]</i><br/>OHLCV history")]
-        hist[("<b>History store</b><br/><i>[SQLite, EF Core]</i><br/>Reports and agent positions")]
-        loader["<b>Bulk loader</b><br/><i>[Python, scheduled]</i><br/>Fills the bar store"]
-        mf["<b>Agent simulation</b><br/><i>[MiroFish, Python]</i><br/>Differentiated agent positions"]
-        graphStore[("<b>Graph store</b><br/><i>[Neo4j]</i><br/>Agent social graph")]
-    end
-
-    md["<b>Market data provider</b><br/><i>[External System]</i>"]
-    ai["<b>AI providers</b><br/><i>[External System]</i>"]
-    inf["<b>Inference provider</b><br/><i>[External System]</i>"]
-
-    trader -->|"Uses<br/>[HTTPS]"| web
-    web -->|"Requests data<br/>[JSON/HTTPS]"| api
-    api -->|"Pushes live updates<br/>[SignalR/WebSocket]"| web
-    api -->|"Requests indicators and news<br/>[JSON/HTTP]"| data
-    api -->|"Reads and writes<br/>[EF Core]"| hist
-    api -->|"Requests agent positions<br/>[JSON/HTTP]"| mf
-    api -->|"Chat and reports<br/>[HTTPS]"| ai
-    data -->|"Reads bars<br/>[SQL]"| bars
-    loader -->|"Writes Parquet files"| bars
-    loader -->|"Fetches history<br/>[HTTPS]"| md
-    mf -->|"Reads and writes<br/>[Bolt]"| graphStore
-    mf -->|"Agent reasoning<br/>[OpenAI-compatible HTTPS]"| inf
-
-    classDef person fill:#EEEDFE,stroke:#534AB7,color:#26215C
-    classDef container fill:#E6F1FB,stroke:#185FA5,color:#042C53
-    classDef store fill:#E1F5EE,stroke:#0F6E56,color:#04342C
-    classDef ext fill:#EFEFEF,stroke:#878787,color:#2C2C2C,stroke-dasharray:4 3
-    class trader person
-    class web,api,data,loader,mf container
-    class bars,hist,graphStore store
-    class md,ai,inf ext
-```
-
-**Key** — purple: person. Blue: application containers. Green: data stores. Grey dashed:
-external systems. The box labelled TradeWatch is the system boundary from level 1.
+Dashed orange boxes are planned and don't exist yet.
 
 ### Diagram conventions
 
@@ -124,7 +48,7 @@ Applied consistently across both levels, per C4:
 - Every box carries a **name**, a **[technology]** and a one-line **responsibility**
 - Every arrow is labelled with **what it does** and **[the protocol]**
 - Arrows point **caller to callee**, never in the direction data happens to flow
-- Dashed border means we do not own it
+- Grey boxes are systems we do not own
 - Levels are never mixed — no classes on a container diagram
 
 A level 3 component diagram would open the service tier alone. Not drawn; add it only
@@ -145,7 +69,6 @@ if someone asks to go deeper.
   - The interface is `IChatClient` from `Microsoft.Extensions.AI`. Gemini uses
     Google's client; Azure OpenAI and Ollama share the OpenAI one. Anthropic is not wired up yet
   - Chat streams over SignalR (`/hubs/chat`). Its tools read stored bars and signals only
-- MCP client via the official `ModelContextProtocol` SDK
 - MiroFish HTTP client
 - History and agent positions in SQLite via EF Core
 
@@ -201,7 +124,7 @@ Code on the Mac, point services at the ThinkPad's MagicDNS name
   the RAM but is memory-bandwidth bound at roughly 1–2 tokens/second on CPU, and its
   integrated Vega graphics offer no usable offload.
 - `nomic-embed-text` (137M params) runs fine on CPU and stays local.
-- `run.bat` is Windows-only and is not used. Start services directly.
+- `dev.sh` starts all three services on the Mac.
 
 ### Tailscale gotchas
 
@@ -225,10 +148,8 @@ Code on the Mac, point services at the ThinkPad's MagicDNS name
 - **Caching lives in the service tier**, as a decorator over the data-service client —
   not scattered through call sites.
 - **One poll loop.** A single `BackgroundService`. Do not add per-feature timers.
-- **All network calls carry timeouts.** The old code defined `_YFINANCE_TIMEOUT` and never
-  applied it; that bug must not survive.
-- **No inline styles.** The old UI had 131 `setStyleSheet` calls and two duplicate
-  palettes. One theme source, Tailwind classes.
+- **All network calls carry timeouts.** A hang without one silently stops every later refresh.
+- **No inline styles.** One theme source, Tailwind classes.
 - **MiroFish answers interviews only after its rounds finish.** Poll `env-status` until
   `env_alive` is true. Never count an unreadable answer as a vote. Pick one network in
   `/simulation/start`, not `/create`: preparation waits for both networks' profile files.
@@ -252,7 +173,7 @@ GET /agents/{ticker}           -> AgentPosition[], source: "mirofish" | "local"
 ```
 
 Notes:
-- `/quote` is separate from `/fundamentals`. In the old code these were one function,
+- `/quote` is separate from `/fundamentals`. When these were one function,
   which is why a price refresh dragged a year of daily bars with it.
 - The initial `/quote` endpoint is in C# and serves the last background-polled quote
   with `asOf`, `checkedAt`, `currency`, and `isMarketOpen`. It reports an unavailable
@@ -268,27 +189,9 @@ Notes:
 
 ---
 
-## Defects in the existing code — must not be carried forward
+## Chart patterns worth following
 
-1. **Auto-refresh wipes the chat.** `_on_analysis_finished` clears `_conversation`, calls
-   `clear_chat()` and re-posts the intro on every refresh, including automatic ones.
-2. **Chart polls twice every 5 seconds.** `_RT_INTERVAL_MS = 5000`, realtime on by
-   default, and `_ChartWorker` issues a second `yf.download` purely to read a live price.
-   ~28 Yahoo requests a minute for one ticker, which gets throttled.
-3. **No timeouts on yfinance calls**, so a hang strands `_running = True` and silently
-   kills all later refreshes.
-4. **`_send_to_openclaw` blocks the UI thread** for up to 30s via `subprocess.run`.
-5. **News fetched serially** across three sources, up to 10s each.
-6. **Relevance scoring recomputed inside the sort comparator**, and it only breaks
-   exact-minute ties so it barely affects order.
-7. **Stranded screenshot subsystem.** `screenshot_b64` is always `""`, so the vision
-   prompts, PIL composition and four config vars are unreachable. Delete rather than port.
-
----
-
-## Patterns worth keeping from the old code
-
-`ui/chart_widget.py` solved the hard rendering problems already. Carry the ideas over:
+If the charts grow beyond what `lightweight-charts` handles by itself:
 
 - Debounce resize and range recalculation (40ms)
 - Throttle high-frequency pointer events
@@ -334,8 +237,7 @@ is doing, and never draw more than the screen can show.**
    those wrong. `DayTrader.Check` then rejects plans that break the price rules.
 6. GitHub Actions CI — C#, Python, frontend
 7. Tests
-8. Schedule and expand the bulk loader; finish migrating legacy desktop data paths
-   without porting or changing the existing indicator calculations.
+8. Schedule and expand the bulk loader without changing the indicator calculations.
 
 Each step should leave something that runs.
 
@@ -347,4 +249,4 @@ Each step should leave something that runs.
   against subsequent price action. The most valuable future feature, but it needs
   historical outcomes to score against. Revisit once the bar store exists.
 - Backtesting and parameter sweeps. Depends on the local data store.
-- Key Vault, cloud history storage. `.env` and local SQLite are correct at this scale.
+- Key Vault, cloud history storage. User Secrets and local SQLite are correct at this scale.

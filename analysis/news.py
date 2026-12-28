@@ -17,8 +17,7 @@ from typing import Optional
 import requests
 import yfinance as yf
 
-from data.stocks import _make_ticker as _yf_ticker
-from time_utils import (
+from analysis.market_time import (
     format_market_datetime,
     market_from_unix,
     now_market,
@@ -177,7 +176,7 @@ def fetch_yfinance_news(ticker: str) -> list[dict]:
     No API key required. Includes thumbnail extraction and video detection.
     """
     try:
-        t = _yf_ticker(ticker)
+        t = yf.Ticker(ticker)
         # Yahoo often prints noisy 401/crumb errors to stderr; capture them to keep logs readable.
         with contextlib.redirect_stderr(io.StringIO()):
             raw_news = t.news or []

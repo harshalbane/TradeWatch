@@ -39,7 +39,7 @@ dotnet test service_tier.Tests
 uv run --no-project --python 3.13 --with-requirements data_service/requirements.txt \
   python -m unittest data_service.test_bars
 
-uv run --no-project --python 3.13 --with requests --with python-dotenv \
+uv run --no-project --python 3.13 --with requests \
   python -m unittest analysis.test_mirofish_bridge
 
 (cd web_app && npm run build && npm run lint)

@@ -18,13 +18,11 @@ from typing import Any, Optional, Callable
 
 import requests
 
-from config import (
-    MIROFISH_API_BASE,
-    MIROFISH_REQUEST_TIMEOUT_SEC,
-    MIROFISH_MAX_SETUP_WAIT_SEC,
-    MIROFISH_MAX_INTERVIEW_WAIT_SEC,
-    MIROFISH_SETUP_INLINE_WAIT_SEC,
-)
+MIROFISH_API_BASE = os.getenv("MIROFISH_API_BASE", "http://127.0.0.1:5001")
+MIROFISH_REQUEST_TIMEOUT_SEC = 300
+MIROFISH_MAX_SETUP_WAIT_SEC = 1800
+MIROFISH_MAX_INTERVIEW_WAIT_SEC = 300
+MIROFISH_SETUP_INLINE_WAIT_SEC = 8
 
 _CACHE_PATH = os.path.join(os.path.dirname(__file__), "..", "history_mirofish_cache.json")
 # Agents remember the news and prices they were created with, so don't reuse them for long.
@@ -618,7 +616,7 @@ def _print_diagnosis() -> bool:
         _w("")
         _w("  >> To enable MiroFish, start Neo4j (Docker required):")
         _w("     docker run -d --name neo4j -p 7474:7474 -p 7687:7687 -e NEO4J_AUTH=neo4j/mirofish neo4j:5.15-community")
-        _w("  Then restart run.bat. Local-agent fallback active until then.")
+        _w("  Then start the MiroFish backend and try again.")
         _w("")
     return backend_ok
 
@@ -645,7 +643,7 @@ def get_mirofish_positions(
         except Exception as health_err:
             print(f"[MiroFish] Backend unreachable: {health_err}")
             _print_diagnosis()
-            _notify(status_cb, "MiroFish offline — using local agents.")
+            _notify(status_cb, "MiroFish is offline.")
             return None
         print(f"[MiroFish] Health OK")
         _notify(status_cb, "MiroFish: backend healthy.")
@@ -670,7 +668,7 @@ def get_mirofish_positions(
                 if st_status == "failed":
                     _notify(status_cb, f"MiroFish warm-up failed: {st.get('error', 'unknown error')}")
                 else:
-                    _notify(status_cb, "MiroFish warm-up still running; using local agents for now.")
+                    _notify(status_cb, "MiroFish is still warming up. Try again later.")
                 return None
 
         print(f"[MiroFish] Simulation ID: {simulation_id}")

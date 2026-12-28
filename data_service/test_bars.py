@@ -82,7 +82,7 @@ class BarsTests(unittest.IsolatedAsyncioTestCase):
             for i in range(45)
         ])
 
-        with patch("analysis.pattern_detector.fetch_ohlcv", side_effect=AssertionError("Unexpected network fetch")):
+        with patch("yfinance.Ticker", side_effect=AssertionError("Unexpected network fetch")):
             response = await self.client.get("/signals/abc?mic=xtse")
         self.assertEqual(response.status_code, 200)
         payload = response.json()
@@ -153,7 +153,7 @@ class BarsTests(unittest.IsolatedAsyncioTestCase):
             return {"content": {"title": title, "summary": "S", "pubDate": "2026-12-24T18:30:00Z",
                                 "provider": {"displayName": "Wire"}, "canonicalUrl": {"url": url}}}
 
-        with patch("analysis.news._yf_ticker") as ticker, patch.dict(os.environ, {"NEWS_API_KEY": "", "POLYGON_API_KEY": ""}):
+        with patch("analysis.news.yf.Ticker") as ticker, patch.dict(os.environ, {"NEWS_API_KEY": "", "POLYGON_API_KEY": ""}):
             ticker.return_value.news = [story("Good story", "https://example.com/a"), story("Bad link", "javascript:alert(1)")]
             response = await self.client.get("/internal/news/ABC")
         self.assertEqual(response.json(), [{

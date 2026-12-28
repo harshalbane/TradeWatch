@@ -1,7 +1,12 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource/chakra-petch/latin-500.css";
 
 /* Green and red only ever mean up and down. Everything else stays neutral. */
 @theme static {
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  /* Cut corners like the logo's. For the name, ticker, price and headline only; it's tiring in small text. */
+  --font-display: "Chakra Petch", var(--font-sans);
   --color-page: #141415;
   --color-panel: #19191b;
   --color-raised: #232325;

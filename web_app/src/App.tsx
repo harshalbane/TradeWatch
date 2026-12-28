@@ -61,17 +61,18 @@ function App() {
     <div className="mx-auto flex min-h-dvh w-full max-w-screen-2xl flex-col px-4 md:px-6 xl:px-8">
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
         <div className="flex items-center gap-2 font-medium">
-          <svg aria-hidden="true" viewBox="2 1 16 16" className="size-5 fill-ink">
-            <path d="M5.5 3h1v3H8v8H6.5v3h-1v-3H4V6h1.5zM13.5 1h1v3H16v7h-1.5v3h-1v-3H12V4h1.5z" />
-          </svg>
-          TradeWatch
+          <picture>
+            <source srcSet="/logo.svg" media="(prefers-reduced-motion: reduce)" />
+            <img src="/logo-animated.svg" alt="" className="size-8" />
+          </picture>
+          <span className="font-display text-xl">TradeWatch</span>
         </div>
         {instrument && <div className="w-full sm:w-96"><Search instrument={instrument} onSearch={open} /></div>}
       </header>
       <main className="flex-1">
         {instrument ? <Dashboard key={instrumentKey(instrument)} instrument={instrument} /> : (
           <div className="mx-auto max-w-xl py-24 md:py-40">
-            <h1 className="text-3xl font-medium text-balance">Look up a stock before you trade it</h1>
+            <h1 className="font-display text-4xl font-medium text-balance">Look up a stock before you trade it</h1>
             <p className="mt-3 mb-6 text-soft">See its price, signals and news, then have AI agents argue for and against it.</p>
             <Search instrument={null} onSearch={open} />
           </div>
@@ -90,7 +91,7 @@ function PriceLine({ quote }: { quote: Quote }) {
   return (
     <div aria-label="Latest quote" role="group" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 tabular-nums">
       <p className="flex flex-wrap items-baseline gap-x-3">
-        <strong className="text-4xl font-medium tracking-tight sm:text-5xl">{plain.format(quote.price)}</strong>
+        <strong className="font-display text-4xl font-medium sm:text-5xl">{plain.format(quote.price)}</strong>
         <span className="text-sm text-muted">{quote.currency}</span>
       </p>
       {quote.change !== null && quote.changePct !== null && (
@@ -125,7 +126,7 @@ function Dashboard({ instrument }: { instrument: Instrument }) {
         <section aria-labelledby="instrument" className="min-w-0 rounded-xl border border-line bg-panel">
           <div className="p-4 sm:p-5">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 id="instrument" className="text-xl font-medium break-all">{ticker}</h1>
+              <h1 id="instrument" className="font-display text-xl font-medium break-all">{ticker}</h1>
               <p className="text-sm text-soft">
                 {[quote?.name, quote?.exchange, snapshot?.mic].filter(Boolean).join(' · ') || (problem ? 'Exchange unknown' : 'Finding the exchange...')}
               </p>

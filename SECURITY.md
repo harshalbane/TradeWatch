@@ -17,10 +17,9 @@ Open a private report with:
 
 ## Secret Management Rules
 
-1. Never commit `.env` files.
+1. Keep keys in .NET User Secrets or environment variables, never in a file in this repository.
 2. Never commit API keys, access tokens, or private keys.
-3. Use `.env.example` for placeholders only.
-4. Rotate credentials immediately if exposed.
+3. Rotate credentials immediately if exposed.
 
 ## Pre-Publish Safety Checks
 

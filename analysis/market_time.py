@@ -79,16 +79,3 @@ def parse_external_datetime(value: str, assume_tz=UTC) -> datetime | None:
 def format_market_datetime(dt: datetime) -> str:
     """Format a market-time datetime for display."""
     return dt.strftime("%Y-%m-%d %H:%M")
-
-
-def format_market_clock(dt: datetime | None = None, include_zone: bool = True) -> str:
-    """Format a market-time clock string like 9:30 AM ET."""
-    current = dt or now_market()
-    text = f"{current.hour % 12 or 12}:{current.strftime('%M')} {current.strftime('%p')}"
-    return f"{text} ET" if include_zone else text
-
-
-def format_market_date(dt: datetime | None = None) -> str:
-    """Format a market-time date label."""
-    current = dt or now_market()
-    return current.strftime("%a %b %d").replace(" 0", " ")

@@ -18,9 +18,6 @@ ENV/
 # -----------------------------
 # App runtime artifacts
 # -----------------------------
-capture/
-scratchpad/
-history.json
 history_mirofish_cache.json
 /market-bars/
 /service_tier/bin/
@@ -41,12 +38,6 @@ tmpclaude-*/
 .idea/
 .DS_Store
 Thumbs.db
-
-# -----------------------------
-# Local planning/instructions docs
-# -----------------------------
-OPEN_SOURCE_RELEASE_CHECKLIST.md
-CLAUDE.md
 
 # -----------------------------
 # Nested project local state

@@ -19,6 +19,7 @@ export function CandleChart({ bars, ticker, intraday = false }: {
       layout: {
         background: { type: ColorType.Solid, color: color('panel') },
         textColor: color('muted'),
+        fontFamily: theme.fontFamily,
       },
       grid: { vertLines: { visible: false }, horzLines: { color: color('line') } },
       rightPriceScale: { borderVisible: false },
