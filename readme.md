@@ -118,42 +118,48 @@ flowchart TB
 
 ### Level 2: containers
 
+The grey outline is TradeWatch itself; everything outside it belongs to someone else.
+
 ```mermaid
 flowchart TB
     trader["<b>Trader</b><br/><i>[Person]</i>"]
 
-    subgraph tw[TradeWatch]
-        web["<b>Web app</b><br/><i>[React, TypeScript, Vite]</i><br/>Charts, panels and chat.<br/>Renders only"]
-        api["<b>Service tier</b><br/><i>[ASP.NET Core]</i><br/>Background worker, caching,<br/>SignalR and AI chat"]
+    subgraph tw[" "]
+        name["<b>TradeWatch</b><br/><i>[Software System]</i>"]
+        web["<b>Web app</b><br/><i>[React, TypeScript, Vite]</i><br/>Charts, panels and chat"]
+        api["<b>Service tier</b><br/><i>[ASP.NET Core]</i><br/>Worker, caching, live<br/>updates and AI chat"]
         data["<b>Data service</b><br/><i>[Python, FastAPI]</i><br/>Yahoo adapter, indicators,<br/>news and agent rules"]
-        bars[("<b>Bar store</b><br/><i>[DuckDB over Parquet]</i><br/>Daily price history")]
         hist[("<b>History store</b><br/><i>[SQLite, planned]</i><br/>Past agent positions")]
-        mf["<b>Agent simulation</b><br/><i>[MiroFish, planned]</i><br/>AI agents that debate a ticker"]
+        mf["<b>Agent simulation</b><br/><i>[MiroFish, planned]</i><br/>AI agents that<br/>debate a ticker"]
+        bars[("<b>Bar store</b><br/><i>[DuckDB, Parquet]</i><br/>Daily price history")]
     end
 
     yahoo["<b>Yahoo Finance</b><br/><i>[External System]</i>"]
     ai["<b>AI provider</b><br/><i>[External System]</i>"]
 
     trader -->|"Uses<br/>[HTTP]"| web
-    web -->|"Requests bars and signals<br/>[JSON/HTTP]"| api
-    api -->|"Pushes live updates and answers<br/>[SignalR]"| web
-    api -->|"Requests data and refreshes<br/>[JSON/HTTP]"| data
-    api -->|"Chat<br/>[HTTPS]"| ai
-    data -->|"Reads and writes bars<br/>[SQL]"| bars
-    data -->|"Fetches<br/>[HTTPS]"| yahoo
-    api -.->|"Reads and writes<br/>[EF Core]"| hist
+    name ~~~ data
+    web -->|"Data and live updates<br/>[JSON/HTTP, SignalR]"| api
+    api -->|"Requests data<br/>[JSON/HTTP]"| data
+    api -.->|"Saves positions<br/>[EF Core]"| hist
     api -.->|"Requests positions<br/>[JSON/HTTP]"| mf
+    data -->|"Reads and writes<br/>[SQL]"| bars
+    data --->|"Fetches<br/>[HTTPS]"| yahoo
+    api ---->|"Chat<br/>[HTTPS]"| ai
 
     classDef person fill:#EEEDFE,stroke:#534AB7,color:#26215C
     classDef container fill:#E6F1FB,stroke:#185FA5,color:#042C53
     classDef store fill:#E1F5EE,stroke:#0F6E56,color:#04342C
     classDef ext fill:#EFEFEF,stroke:#878787,color:#2C2C2C
     classDef planned fill:#FFF4E5,stroke:#B25E00,color:#5C3000,stroke-dasharray:5 4
+    classDef title fill:none,stroke:none
     class trader person
     class web,api,data container
     class bars store
     class yahoo,ai ext
     class hist,mf planned
+    class name title
+    style tw fill:none,stroke:#878787
 ```
 
 **What happens when you search a ticker**
