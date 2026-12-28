@@ -27,10 +27,10 @@ Copy `.env.example` to `.env` and fill in:
 - `NEWS_API_KEY`, `POLYGON_API_KEY` — optional, for richer news
 - `MIROFISH_ENABLED` — `1` to use the real MiroFish backend (default on); `0` to always use the local swarm fallback
 - `MIROFISH_API_BASE` — defaults to `http://127.0.0.1:5001`
-- `TRADINGVIEW_MCP_ENABLED` — `1` to enable TradingView MCP (default on)
+- `TRADINGVIEW_MCP_ENABLED` — `1` to enable TradingView MCP (default off)
 - `TRADINGVIEW_MCP_AUTO` — `1` to auto-route natural-language chat messages to MCP
 - `TRADINGVIEW_MCP_COMMAND` — MCP launcher, defaults to `uvx`
-- `TRADINGVIEW_MCP_ARGS` — MCP server args, defaults to `tradingview-mcp-server`
+- `TRADINGVIEW_MCP_ARGS` — MCP server package and args; no default because the original package was unpublished
 
 All config values are centralized in `config.py` and sourced from environment variables via `python-dotenv`.
 
@@ -159,7 +159,7 @@ When a ticker is loaded in the Chart tab, `_TvWorker` runs in a background threa
 
 #### Available MCP Tool Names (discovery)
 
-Run `/tv-tools` in chat to list available tools for the connected server. Typical tools from `tradingview-mcp-server`:
+Run `/tv-tools` in chat to list available tools for the connected server. Typical tools:
 - `combined_analysis` — TradingView TA + Yahoo price in one call
 - `get_technical_analysis` — TradingView indicators only
 - `yahoo_price` — Yahoo Finance live price/change
@@ -201,4 +201,4 @@ pip install -r requirements.txt
 
 Core: `PyQt6`, `anthropic`, `yfinance`, `pandas`, `ta`, `pyqtgraph`, `mplfinance`, `Pillow`, `requests`, `python-dotenv`
 
-Optional MCP: `uvx` (from `uv`) + `tradingview-mcp-server` package
+Optional MCP: `uvx` (from `uv`) + a TradingView MCP package you trust

@@ -229,6 +229,9 @@ Code on the Mac, point services at the ThinkPad's MagicDNS name
   applied it; that bug must not survive.
 - **No inline styles.** The old UI had 131 `setStyleSheet` calls and two duplicate
   palettes. One theme source, Tailwind classes.
+- **MiroFish answers interviews only after its rounds finish.** Poll `env-status` until
+  `env_alive` is true. Never count an unreadable answer as a vote. Pick one network in
+  `/simulation/start`, not `/create`: preparation waits for both networks' profile files.
 - **MiroFish is reached over HTTP only.** The simulation engine is upstream code, not ours.
 
 ---

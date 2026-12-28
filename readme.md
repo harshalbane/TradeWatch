@@ -209,6 +209,8 @@ request. Only pages on `localhost:5173` can open live connections; set
 dotnet test service_tier.Tests
 uv run --no-project --python 3.13 --with-requirements data_service/requirements.txt \
   python -m unittest data_service.test_bars
+uv run --no-project --python 3.13 --with requests --with python-dotenv \
+  python -m unittest analysis.test_mirofish_bridge
 (cd web_app && npm run build && npm run lint)
 ```
 
@@ -245,7 +247,10 @@ Capabilities include:
 - Full combined analysis via `combined_analysis`
 - Strategy backtests and comparisons
 
-This uses a local MCP process (default launcher: `uvx tradingview-mcp-server`).
+This is off by default because the `tradingview-mcp-server` package it launched is no
+longer published. Don't point it at a similarly named package without checking the
+author. To use another server, set `TRADINGVIEW_MCP_ENABLED=1` and
+`TRADINGVIEW_MCP_ARGS`.
 
 ### 3.4 MiroFish-Offline Backend (optional)
 

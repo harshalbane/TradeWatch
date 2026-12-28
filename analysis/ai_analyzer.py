@@ -305,7 +305,7 @@ def _infer_tv_intent(user_message: str, default_ticker: str) -> dict | None:
 
 def _run_tv_command(user_message: str, ticker: str) -> dict | None:
     command = _parse_tv_command(user_message=user_message, default_ticker=ticker)
-    if command is None:
+    if command is None and TRADINGVIEW_MCP_ENABLED:
         command = _infer_tv_intent(user_message=user_message, default_ticker=ticker)
     if command is None:
         return None

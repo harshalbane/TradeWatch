@@ -31,7 +31,7 @@ OLLAMA_TIMEOUT_SEC: int = int(os.getenv("OLLAMA_TIMEOUT_SEC", "120"))
 MIROFISH_ENABLED: bool = os.getenv("MIROFISH_ENABLED", "1") in {"1", "true", "TRUE", "yes", "YES"}
 MIROFISH_API_BASE: str = os.getenv("MIROFISH_API_BASE", "http://127.0.0.1:5001")
 MIROFISH_REQUEST_TIMEOUT_SEC: int = int(os.getenv("MIROFISH_REQUEST_TIMEOUT_SEC", "300"))
-MIROFISH_MAX_SETUP_WAIT_SEC: int = int(os.getenv("MIROFISH_MAX_SETUP_WAIT_SEC", "600"))
+MIROFISH_MAX_SETUP_WAIT_SEC: int = int(os.getenv("MIROFISH_MAX_SETUP_WAIT_SEC", "1800"))
 MIROFISH_MAX_INTERVIEW_WAIT_SEC: int = int(os.getenv("MIROFISH_MAX_INTERVIEW_WAIT_SEC", "300"))
 MIROFISH_ANALYSIS_MAX_WAIT_SEC: int = int(os.getenv("MIROFISH_ANALYSIS_MAX_WAIT_SEC", "35"))
 MIROFISH_SETUP_INLINE_WAIT_SEC: int = int(os.getenv("MIROFISH_SETUP_INLINE_WAIT_SEC", "8"))
@@ -46,10 +46,10 @@ OPENCLAW_CMD: str = os.getenv("OPENCLAW_CMD", "openclaw")
 OPENCLAW_THINKING: str = os.getenv("OPENCLAW_THINKING", "low")
 
 # TradingView MCP integration (optional)
-TRADINGVIEW_MCP_ENABLED: bool = os.getenv("TRADINGVIEW_MCP_ENABLED", "1") in {"1", "true", "TRUE", "yes", "YES"}
+TRADINGVIEW_MCP_ENABLED: bool = os.getenv("TRADINGVIEW_MCP_ENABLED", "0") in {"1", "true", "TRUE", "yes", "YES"}
 TRADINGVIEW_MCP_AUTO: bool = os.getenv("TRADINGVIEW_MCP_AUTO", "1") in {"1", "true", "TRUE", "yes", "YES"}
 TRADINGVIEW_MCP_COMMAND: str = os.getenv("TRADINGVIEW_MCP_COMMAND", "uvx")
-TRADINGVIEW_MCP_ARGS: str = os.getenv("TRADINGVIEW_MCP_ARGS", "tradingview-mcp-server")
+TRADINGVIEW_MCP_ARGS: str = os.getenv("TRADINGVIEW_MCP_ARGS", "")
 TRADINGVIEW_MCP_TIMEOUT_SEC: int = int(os.getenv("TRADINGVIEW_MCP_TIMEOUT_SEC", "45"))
 TRADINGVIEW_MCP_RUN_ON_ANALYSIS: bool = os.getenv("TRADINGVIEW_MCP_RUN_ON_ANALYSIS", "0") in {"1", "true", "TRUE", "yes", "YES"}
 TRADINGVIEW_MCP_RUN_COMMANDS: str = os.getenv(

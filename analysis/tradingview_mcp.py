@@ -1,5 +1,5 @@
 """
-Minimal stdio MCP client for tradingview-mcp-server.
+Minimal stdio MCP client for a TradingView MCP server.
 
 This module keeps the integration dependency-free by speaking JSON-RPC over
 MCP stdio framing (Content-Length headers).
@@ -205,11 +205,9 @@ def _build_command() -> list[str]:
     if not command:
         raise TradingViewMCPError("TRADINGVIEW_MCP_COMMAND is empty")
 
-    args_env = os.getenv("TRADINGVIEW_MCP_ARGS")
-    if args_env is None:
-        args_raw = "tradingview-mcp-server" if command.lower() == "uvx" else ""
-    else:
-        args_raw = args_env.strip()
+    args_raw = (TRADINGVIEW_MCP_ARGS or "").strip()
+    if command.lower() == "uvx" and not args_raw:
+        raise TradingViewMCPError("Set TRADINGVIEW_MCP_ARGS to the package you want uvx to run.")
     args = shlex.split(args_raw, posix=False) if args_raw else []
 
     command_path = shutil.which(command)
@@ -253,7 +251,7 @@ def _build_command() -> list[str]:
         return [command, *args]
 
     raise TradingViewMCPError(
-        f"MCP command not found: {command}. Install uv or install tradingview-mcp-server in the project venv."
+        f"MCP command not found: {command}. Install it or set TRADINGVIEW_MCP_COMMAND."
     )
 
 
@@ -289,6 +287,8 @@ class TradingViewMCPClient:
     def start(self):
         if self._proc is not None:
             return
+        if not TRADINGVIEW_MCP_ENABLED:
+            raise TradingViewMCPError("TradingView MCP is disabled. Set TRADINGVIEW_MCP_ENABLED=1 to enable it.")
 
         cmd = _build_command()
         try:

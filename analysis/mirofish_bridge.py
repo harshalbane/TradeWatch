@@ -27,6 +27,11 @@ from config import (
 )
 
 _CACHE_PATH = os.path.join(os.path.dirname(__file__), "..", "history_mirofish_cache.json")
+# Agents remember the news and prices they were created with, so don't reuse them for long.
+_SIMULATION_MAX_AGE_SEC = 4 * 60 * 60
+# One network and a few rounds keep the number of AI calls small.
+_SIMULATION_PLATFORM = "reddit"
+_SIMULATION_MAX_ROUNDS = 3
 _SETUP_LOCK = threading.Lock()
 _SETUP_JOBS: dict[str, dict[str, Any]] = {}
 
@@ -75,18 +80,24 @@ def _ticker_key(ticker: str) -> str:
     return str(ticker or "").strip().upper()
 
 
+def _env_alive(simulation_id: str, deadline: Optional[float]) -> bool:
+    """MiroFish answers interviews only after its rounds finish, while the environment stays open."""
+    status = _api("POST", "/api/simulation/env-status", json={"simulation_id": simulation_id}, deadline=deadline)
+    return bool((status.get("data") or {}).get("env_alive"))
+
+
 def _try_get_cached_simulation(ticker: str, deadline: Optional[float], status_cb: Optional[Callable[[str], None]] = None) -> Optional[str]:
-    ticker_key = _ticker_key(ticker)
-    cache = _load_cache()
-    sim_id = ((cache.get(ticker_key) or {}).get("simulation_id") or "").strip()
-    if not sim_id:
+    entry = _load_cache().get(_ticker_key(ticker)) or {}
+    sim_id = str(entry.get("simulation_id") or "").strip()
+    if not sim_id or time.time() - _safe_float(entry.get("updated_at")) > _SIMULATION_MAX_AGE_SEC:
         return None
     try:
-        _api("GET", f"/api/simulation/{sim_id}", deadline=deadline)
-        _notify(status_cb, f"MiroFish: reusing simulation {sim_id}.")
-        return sim_id
+        if not _env_alive(sim_id, deadline):
+            return None
     except Exception:
         return None
+    _notify(status_cb, f"MiroFish: reusing simulation {sim_id}.")
+    return sim_id
 
 
 def _mark_setup_state(ticker: str, **fields):
@@ -298,20 +309,10 @@ def _ensure_simulation(
     deadline: Optional[float] = None,
 ) -> tuple[str, dict]:
     cache = _load_cache()
-    ticker_key = ticker.upper().strip()
-    entry = cache.get(ticker_key) or {}
-
-    sim_id = entry.get("simulation_id")
-    if sim_id:
-        try:
-            print(f"[MiroFish] Reusing cached simulation: {sim_id}")
-            _notify(status_cb, f"Reusing MiroFish simulation {sim_id}...")
-            _api("GET", f"/api/simulation/{sim_id}", deadline=deadline)
-            return sim_id, cache
-        except Exception:
-            print("[MiroFish] Cached simulation invalid, rebuilding...")
-            _notify(status_cb, "Cached MiroFish simulation expired. Rebuilding...")
-            pass
+    ticker_key = _ticker_key(ticker)
+    cached_id = _try_get_cached_simulation(ticker_key, deadline, status_cb)
+    if cached_id:
+        return cached_id, cache
 
     doc_text = _build_doc_text(ticker_key, stock_data, signals, news_items)
     compact_doc = _build_compact_doc_text(ticker_key, stock_data, signals, news_items)
@@ -416,7 +417,7 @@ def _ensure_simulation(
     prep = _api(
         "POST",
         "/api/simulation/prepare",
-        json={"simulation_id": simulation_id},
+        json={"simulation_id": simulation_id, "use_llm_for_profiles": False},
         timeout=MIROFISH_REQUEST_TIMEOUT_SEC,
         deadline=deadline,
     )
@@ -439,6 +440,8 @@ def _ensure_simulation(
                 print("[MiroFish] Simulation preparation complete.")
                 _notify(status_cb, "MiroFish simulation memory ready.")
                 break
+            if status in ("failed", "error"):
+                raise RuntimeError(st_data.get("error") or st_data.get("message") or "MiroFish could not prepare the simulation")
             tick += 1
             if tick % 5 == 0:
                 elapsed = int(time.time() - started)
@@ -448,6 +451,8 @@ def _ensure_simulation(
             if deadline is not None:
                 sleep_for = min(sleep_for, max(0.1, float(_remaining_sec(deadline))))
             time.sleep(sleep_for)
+        else:
+            raise TimeoutError("MiroFish took too long to prepare the simulation")
 
     print("[MiroFish] Step 5/5: Starting simulation runtime...")
     _notify(status_cb, "MiroFish step 5/5: starting runtime...")
@@ -456,9 +461,9 @@ def _ensure_simulation(
         "/api/simulation/start",
         json={
             "simulation_id": simulation_id,
-            "platform": "parallel",
-            "max_rounds": 30,
-            "enable_graph_memory_update": True,
+            "platform": _SIMULATION_PLATFORM,
+            "max_rounds": _SIMULATION_MAX_ROUNDS,
+            "enable_graph_memory_update": False,
             "force": False,
         },
         timeout=MIROFISH_REQUEST_TIMEOUT_SEC,
@@ -466,6 +471,7 @@ def _ensure_simulation(
     )
     print("[MiroFish] Simulation runtime started.")
     _notify(status_cb, "MiroFish runtime started.")
+    _wait_until_interviewable(simulation_id, status_cb, deadline)
 
     cache[ticker_key] = {
         "project_id": project_id,
@@ -477,19 +483,35 @@ def _ensure_simulation(
     return simulation_id, cache
 
 
-def _parse_stance(text: str) -> tuple[str, int]:
-    blob = (text or "").upper()
-    if "BEAR" in blob:
-        stance = "bearish"
-    elif "BULL" in blob:
-        stance = "bullish"
-    else:
-        stance = "neutral"
+def _wait_until_interviewable(
+    simulation_id: str,
+    status_cb: Optional[Callable[[str], None]] = None,
+    deadline: Optional[float] = None,
+):
+    """Wait for the rounds to finish. Interviews sent before that are rejected."""
+    if deadline is None:
+        deadline = _new_deadline(MIROFISH_MAX_SETUP_WAIT_SEC)
+    while not _env_alive(simulation_id, deadline):
+        run = (_api("GET", f"/api/simulation/{simulation_id}/run-status", deadline=deadline).get("data") or {})
+        if str(run.get("runner_status", "")).lower() in ("failed", "stopped"):
+            raise RuntimeError(run.get("error") or "MiroFish simulation stopped before it finished")
+        _notify(status_cb, f"MiroFish: round {run.get('current_round', 0)} of {run.get('total_rounds', '?')}...")
+        _ensure_time_left(deadline, "running the simulation")
+        time.sleep(min(2.0, max(0.1, float(_remaining_sec(deadline)))))
 
-    m = re.search(r"(\d{1,3})", blob)
-    conf = int(m.group(1)) if m else 60
-    conf = max(40, min(95, conf))
-    return stance, conf
+
+_ANSWER = re.compile(
+    r"STANCE\s*=\s*(BULLISH|BEARISH|NEUTRAL)\s*;\s*CONF\s*=\s*(\d{1,3})\s*%?\s*;\s*REASON\s*=\s*(\S.*)",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _parse_answer(text: str) -> Optional[tuple[str, int, str]]:
+    """Read an agent's answer, or return None so a malformed one is never counted as a vote."""
+    match = _ANSWER.search(text or "")
+    if not match or int(match.group(2)) > 100:
+        return None
+    return match.group(1).lower(), int(match.group(2)), match.group(3).strip()
 
 
 def diagnose_mirofish() -> dict[str, str]:
@@ -655,7 +677,8 @@ def get_mirofish_positions(
         _notify(status_cb, f"MiroFish: simulation ready ({simulation_id}).")
 
         prompt = (
-            f"Analyse {ticker} as a live simulation agent. "
+            f"Give your current view on {ticker}. "
+            f"Latest data: {_build_compact_doc_text(ticker, stock_data, signals, news_items)} "
             "Reply with exactly this format on ONE line: "
             "STANCE=<BULLISH|BEARISH|NEUTRAL>;CONF=<0-100>;REASON=<your analysis in up to 60 words, "
             "covering price trend, key technical levels, momentum, and catalyst if any>."
@@ -672,6 +695,7 @@ def get_mirofish_positions(
             json={
                 "simulation_id": simulation_id,
                 "prompt": prompt,
+                "platform": _SIMULATION_PLATFORM,
                 "timeout": interview_timeout,
             },
             timeout=interview_timeout + 5,
@@ -686,14 +710,17 @@ def get_mirofish_positions(
             return None
 
         agents = []
-        bullish = bearish = neutral = 0
+        bullish = bearish = neutral = unreadable = 0
         for key, row in list(result.items())[:80]:
             if not isinstance(row, dict):
                 continue
             aid = row.get("agent_id")
             platform = row.get("platform", "")
-            response = str(row.get("response", "")).strip()
-            stance, conf = _parse_stance(response)
+            answer = _parse_answer(str(row.get("response") or ""))
+            if answer is None:
+                unreadable += 1
+                continue
+            stance, conf, reason = answer
             if stance == "bullish":
                 bullish += 1
             elif stance == "bearish":
@@ -705,19 +732,18 @@ def get_mirofish_positions(
                 "horizon": "MiroFish Simulation",
                 "profile": "Live simulation persona",
                 "score": 0.6 if stance == "bullish" else -0.6 if stance == "bearish" else 0.0,
-                "reason": (
-                    lambda r: (
-                        r.split("REASON=", 1)[1].strip()
-                        if "REASON=" in r.upper()
-                        else r
-                    ).strip(";").strip()
-                )(response)[:500],
+                "reason": reason[:500],
                 "stance": stance,
                 "confidence": conf,
                 "playbook": "Use with technical confirmation from chart structure.",
             })
 
-        total = max(1, bullish + bearish + neutral)
+        if not agents:
+            raise RuntimeError(f"none of the {unreadable} agents gave a readable answer")
+        if unreadable:
+            _notify(status_cb, f"MiroFish: ignored {unreadable} unreadable answers.")
+
+        total = len(agents)
         edge = (bullish - bearish) / total
         consensus = "bullish" if edge > 0.12 else "bearish" if edge < -0.12 else "neutral"
         consensus_conf = max(45, min(95, int(55 + abs(edge) * 40)))
@@ -747,7 +773,11 @@ def get_mirofish_positions(
                 "beta": round(_safe_float(stock_data.get("beta"), 1.0), 2),
                 "instability": round(abs(edge), 2),
             },
-            "guidance": "Consensus from real MiroFish simulation agents. Confirm with your chart levels.",
+            "guidance": (
+                f"Consensus from {len(agents)} MiroFish agents"
+                + (f" ({unreadable} gave unreadable answers and were not counted)" if unreadable else "")
+                + ". Confirm with your chart levels."
+            ),
             "top_signals": [
                 {
                     "type": "MiroFish Live Consensus",
