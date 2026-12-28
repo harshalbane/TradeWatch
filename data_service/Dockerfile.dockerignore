@@ -4,5 +4,6 @@
 !data_service/bars.py
 !data_service/ingest.py
 !data_service/main.py
+!data_service/yahoo.py
 !analysis/
 !analysis/pattern_detector.py

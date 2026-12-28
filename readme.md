@@ -81,12 +81,12 @@ the requested period returns `404`. Rerun the import to refresh a snapshot. Set
 instrument's exact MIC (exchange segment) as listed by Twelve Data. Coverage and
 delay depend on your plan. The API itself does not need a provider key.
 
-To run the Linux container after importing the local snapshot:
+To run the Linux container (it needs write access to store daily bars):
 
 ```sh
 docker build --platform linux/amd64 -t tradewatch-data -f data_service/Dockerfile .
 docker run --rm --platform linux/amd64 -p 127.0.0.1:8000:8000 \
-  -v "$PWD/market-bars:/bars:ro" tradewatch-data
+  -v "$PWD/market-bars:/bars" tradewatch-data
 ```
 
 ### TradeWatch 1.1: ASP.NET Core service tier
@@ -111,9 +111,62 @@ caches successful bar and signal responses separately for one minute per ticker,
 exchange, and period. Signals reuse the desktop indicator calculations on stored
 bars; `currentPrice` is the latest stored close, not a live quote. At least 20
 bars in the requested period are required for signals.
-It doesn't contact a market-data provider or need an API key. SignalR, polling,
-and MiroFish orchestration aren't wired into these endpoints. To see the OpenAPI
+Bars and signals never contact a market-data provider or need an API key; they only
+read stored bars. MiroFish orchestration isn't wired in yet. To see the OpenAPI
 document, start with `ASPNETCORE_ENVIRONMENT=Development` and open `/openapi/v1.json`.
+
+The dashboard does not require an API key. Twelve Data is only used by the
+optional manual importer above.
+
+One C# background worker fetches data for whichever tickers open dashboards are
+watching. Each browser tab can watch a different ticker, and there is no default
+one. For each ticker the worker:
+
+- detects the exchange from Yahoo Finance;
+- fetches the price and one-minute candles about once a minute while the market
+  is open, then stops asking once the closing candles have settled;
+- downloads two years of daily bars once per completed session, which Python
+  writes to `market-bars/` for the 3-month chart and signals. This replaces any
+  manually imported file for the same ticker and exchange.
+
+While a dashboard is watching a ticker, you can inspect its latest quote:
+
+```sh
+curl -fsS 'http://127.0.0.1:5080/quote/MSFT'
+```
+
+`asOf` is the latest Yahoo candle's timestamp; `checkedAt` is the service's check
+time. The endpoint returns `404` if nobody is watching the ticker and `503` if
+there is no successful check in the last six minutes. It never calls Yahoo on
+demand. Prices are polled and may be delayed; this isn't a trade-by-trade stream.
+
+### TradeWatch 1.1: browser dashboard
+
+From the repository root, with `uv`, the .NET 10 SDK or newer, and Node.js
+22.12+ (or a newer supported release), install the frontend dependencies once:
+
+```sh
+(cd web_app && npm ci)
+```
+
+Stop any manually started TradeWatch services on ports `8000`, `5080`, and
+`5173` in their original terminals. Then start Python, C#, and Vite together:
+
+```sh
+bash dev.sh
+```
+
+To restart the website, press `Ctrl+C` in that terminal and rerun the command.
+The script does not stop services it did not start.
+
+Open <http://localhost:5173>. Search any stock or ETF
+listed on a US exchange to see its latest price, 3-month daily chart, one-minute
+**Today** chart, and technical signals. Add an exchange (`TICKER:MIC`) only if you
+want to insist on one. The ticker is kept in the page address, so refreshing or
+bookmarking keeps it. Outside market hours, **Today** shows the last session with
+its date. OTC, crypto, and non-US listings aren't supported for live data.
+Updates arrive over SignalR, and the page reconnects by itself after a restart.
+Run `npm run build` in the web app directory for a production bundle.
 
 ## 3. Core Integrations
 

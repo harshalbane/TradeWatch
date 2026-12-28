@@ -8,8 +8,10 @@ from pydantic import BaseModel, FiniteFloat, ValidationError
 
 from analysis.pattern_detector import detect_signals_from_bars
 from data_service.bars import Bar, bar_file, read_bars
+from data_service.yahoo import router as yahoo_router
 
 app = FastAPI(title="TradeWatch Data Service")
+app.include_router(yahoo_router)
 logger = logging.getLogger(__name__)
 PERIOD_MONTHS = {"1mo": 1, "3mo": 3, "6mo": 6, "1y": 12}
 Period = Literal["1mo", "3mo", "6mo", "1y"]

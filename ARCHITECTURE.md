@@ -212,8 +212,10 @@ Code on the Mac, point services at the ThinkPad's MagicDNS name
 
 ## Constraints — do not violate
 
-- **No market data fetches on the request path.** All bars come from DuckDB. Only the
-  scheduled bulk loader talks to a market data API.
+- **No market data fetches on the request path.** `/bars`, `/signals` and `/quote` only
+  read stored or cached data. The C# background worker does all fetching, for the
+  tickers open dashboards are watching, and asks Python to store completed daily
+  bars in Parquet for DuckDB to serve.
 - **Do not reimplement the indicators.** `pattern_detector.py` stays Python and stays as
   written. If C# ever needs them, validate against golden-master fixtures generated from
   the Python output.
@@ -246,6 +248,9 @@ GET /agents/{ticker}           -> AgentPosition[], source: "mirofish" | "local"
 Notes:
 - `/quote` is separate from `/fundamentals`. In the old code these were one function,
   which is why a price refresh dragged a year of daily bars with it.
+- The initial `/quote` endpoint is in C# and serves the last background-polled quote
+  with `asOf`, `checkedAt`, `currency`, and `isMarketOpen`. It reports an unavailable
+  quote instead of substituting a historical close.
 - `/signals` reads stored bars for the requested period and MIC; no provider call
   or pandas object crosses the API boundary. It requires at least 20 bars and
   returns the last stored close as `currentPrice`.
@@ -300,8 +305,16 @@ is doing, and never draw more than the screen can show.**
 3. Service tier: typed client to the data service, `HybridCache`. ASP.NET Core
    exposes daily `/bars` and `/signals` with separate one-minute in-process caches.
    Both can be tested against the local Python service before deployment.
-4. Web app shell with `lightweight-charts`
-5. SignalR push
+4. Web app shell with `lightweight-charts`. The first AAPL screen reads daily bars,
+   signals, and the independently polled quote through C#. Local development uses
+   a Vite proxy; serving the built bundle from ASP.NET Core is a deployment step.
+5. SignalR push for watched tickers. Each connection watches one ticker; one C#
+   worker polls every watched ticker and pushes a snapshot to its watchers.
+   The worker checks a local US exchange calendar and requests Yahoo data through
+   Python's internal adapter, which also detects the listing exchange. Minute
+   candles serve the headline price and Today view, stay in memory, and are not
+   used for signals or MiroFish. Once the close has settled they are reused.
+   Daily bars are refreshed once per completed session and stored in Parquet.
 6. GitHub Actions CI — C#, Python, frontend
 7. Tests
 8. Schedule and expand the bulk loader; finish migrating legacy desktop data paths

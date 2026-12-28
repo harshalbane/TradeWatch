@@ -1,5 +1,11 @@
 @baseUrl = http://127.0.0.1:5080
 
+### Latest background-polled price (while a dashboard is watching the ticker)
+GET {{baseUrl}}/quote/AAPL
+
+### Quote for a ticker that is not being polled (404)
+GET {{baseUrl}}/quote/NO-SNAPSHOT
+
 ### Stored bars
 GET {{baseUrl}}/bars/AAPL?mic=XNGS&period=3mo
 

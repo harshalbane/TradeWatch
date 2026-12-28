@@ -27,9 +27,17 @@ def normalize_instrument(ticker: str, mic: str) -> tuple[str, str]:
     return ticker, mic
 
 
+def bar_dir() -> Path:
+    return Path(os.environ.get("TRADEWATCH_BAR_DIR", "market-bars"))
+
+
 def bar_file(ticker: str, mic: str) -> Path:
     ticker, mic = normalize_instrument(ticker, mic)
-    return Path(os.environ.get("TRADEWATCH_BAR_DIR", "market-bars")) / mic / f"{ticker}.parquet"
+    return bar_dir() / mic / f"{ticker}.parquet"
+
+
+def stored_mics(ticker: str) -> list[str]:
+    return [path.parent.name for path in bar_dir().glob(f"*/{ticker}.parquet")]
 
 
 def write_bars(path: Path, bars: list[Bar]) -> None:

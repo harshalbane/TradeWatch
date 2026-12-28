@@ -1,17 +1,36 @@
 import os
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import httpx
+import pandas as pd
+from yfinance.exceptions import YFPricesMissingError, YFRateLimitError
 
 from data_service.bars import Bar, bar_file, write_bars
 from data_service.ingest import fetch_twelve_data_bars
 from data_service.main import app
+from data_service.yahoo import market_session
 
 
 class BarsTests(unittest.IsolatedAsyncioTestCase):
+    def test_market_calendar_handles_early_close_holiday_and_preopen(self) -> None:
+        wednesday, thursday, friday = date(2026, 11, 25), date(2026, 12, 24), date(2026, 11, 27)
+        cases = [
+            ("2026-11-27T17:59:00+00:00", friday, wednesday, True, False),
+            ("2026-11-27T18:00:00+00:00", friday, wednesday, False, False),
+            ("2026-11-27T18:20:00+00:00", friday, friday, False, True),
+            ("2026-12-25T16:00:00+00:00", thursday, thursday, False, True),
+            ("2026-12-28T14:29:00+00:00", thursday, thursday, False, True),
+        ]
+        for stamp, *expected in cases:
+            with self.subTest(stamp=stamp):
+                result = market_session(datetime.fromisoformat(stamp))
+                self.assertEqual(
+                    [result.sessionDate, result.completedSession, result.isMarketOpen, result.isSettled], expected
+                )
+
     async def asyncSetUp(self) -> None:
         bar_dir = self.enterContext(TemporaryDirectory())
         self.enterContext(patch.dict(os.environ, {"TRADEWATCH_BAR_DIR": bar_dir}))
@@ -78,6 +97,55 @@ class BarsTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.get("/signals/ABC")
         self.assertEqual(response.status_code, 404)
         self.assertIn("at least 20 bars", response.json()["detail"])
+
+    async def test_intraday_detects_the_exchange_and_returns_only_the_latest_session(self) -> None:
+        last = pd.Timestamp("2026-12-24 12:59", tz="America/New_York")
+        frame = pd.DataFrame(
+            [(10, 12, 9, 11), (11, 13, 10, 12)],
+            columns=["Open", "High", "Low", "Close"],
+            index=[last - pd.DateOffset(days=1), last],
+        )
+        with patch("data_service.yahoo.yf.Ticker") as ticker:
+            ticker.return_value.history.return_value = frame
+            ticker.return_value.history_metadata = {
+                "exchangeName": "NYQ", "fullExchangeName": "NYSE", "longName": "Example Inc.",
+                "currency": "USD", "chartPreviousClose": 9,
+            }
+            response = await self.client.get("/internal/intraday/ABC")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), {
+                "mic": "XNYS", "name": "Example Inc.", "exchange": "NYSE",
+                "sessionDate": "2026-12-24", "currency": "USD", "prevClose": 9,
+                "candles": [{"time": int(last.timestamp()), "open": 11, "high": 13, "low": 10, "close": 12}],
+            })
+            wrong = await self.client.get("/internal/intraday/ABC?mic=XNGS")
+            self.assertEqual((wrong.status_code, wrong.json()["detail"]), (404, "ABC is listed on XNYS, not XNGS."))
+            self.assertEqual((await self.client.get("/internal/intraday/ABC?mic=XTSE")).status_code, 422)
+            self.assertEqual(ticker.call_count, 2)
+
+    async def test_history_stores_completed_days_for_bars(self) -> None:
+        completed = market_session(datetime.now(timezone.utc)).completedSession
+        index = pd.DatetimeIndex([completed - timedelta(days=1), completed, completed + timedelta(days=1)],
+                                 tz="America/New_York")
+        frame = pd.DataFrame({"Open": 10.0, "High": 12.0, "Low": 9.0, "Close": [10.0, 11.0, 12.0],
+                              "Volume": 100}, index=index)
+        with patch("data_service.yahoo.yf.Ticker") as ticker:
+            ticker.return_value.history.return_value = frame
+            ticker.return_value.history_metadata = {"exchangeName": "NYQ"}
+            response = await self.client.post("/internal/history/ABC")
+            self.assertEqual(response.json(), {"mic": "XNYS", "through": completed.isoformat()})
+            stored = (await self.client.get("/bars/ABC?mic=XNYS")).json()
+            self.assertEqual([bar["close"] for bar in stored], [10, 11])
+
+            ticker.return_value.history.side_effect = YFRateLimitError()
+            with self.assertLogs("data_service.yahoo", level="WARNING"):
+                response = await self.client.post("/internal/history/ABC")
+                self.assertEqual(response.json(), {"mic": "XNYS", "through": None})
+                self.assertEqual((await self.client.post("/internal/history/NEW")).status_code, 502)
+            self.assertEqual((await self.client.get("/bars/ABC?mic=XNYS")).json(), stored)
+
+            ticker.return_value.history.side_effect = YFPricesMissingError("NOPE", "")
+            self.assertEqual((await self.client.post("/internal/history/NOPE")).status_code, 404)
 
     def test_rejects_provider_response_for_wrong_exchange(self) -> None:
         request = httpx.Request("GET", "https://api.twelvedata.com/time_series")

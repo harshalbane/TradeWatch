@@ -51,9 +51,11 @@ internal sealed class CachedMarketData(DataServiceClient client, HybridCache cac
     public ValueTask<SignalsResponse> GetSignalsAsync(string ticker, string mic, string period, CancellationToken cancellationToken) =>
         GetAsync<SignalsResponse>("signals", ticker, mic, period, cancellationToken);
 
+    public static string Tag(string ticker, string mic) => $"daily:{mic}:{ticker}";
+
     private ValueTask<T> GetAsync<T>(string resource, string ticker, string mic, string period,
         CancellationToken cancellationToken) where T : class =>
         cache.GetOrCreateAsync($"{resource}:1d:{mic}:{ticker}:{period}",
             async token => await client.GetAsync<T>(resource, ticker, mic, period, token),
-            Options, cancellationToken: cancellationToken);
+            Options, [Tag(ticker, mic)], cancellationToken);
 }

@@ -15,8 +15,16 @@ builder.Services.AddHttpClient<DataServiceClient>(client =>
     client.BaseAddress = baseAddress;
     client.Timeout = TimeSpan.FromSeconds(5);
 });
+builder.Services.AddHttpClient("Intraday", client =>
+{
+    client.BaseAddress = baseAddress;
+    client.Timeout = TimeSpan.FromSeconds(12);
+});
 builder.Services.AddHybridCache();
 builder.Services.AddTransient<IMarketData, CachedMarketData>();
+builder.Services.AddSingleton<QuotePoller>();
+builder.Services.AddHostedService(services => services.GetRequiredService<QuotePoller>());
+builder.Services.AddSignalR();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -26,5 +34,7 @@ if (app.Environment.IsDevelopment())
 }
 app.MapGet("/health", () => TypedResults.Ok(new { status = "ok" }));
 app.MapMarketData();
+app.MapQuotes();
+app.MapHub<QuoteHub>("/hubs/quotes");
 
 app.Run();

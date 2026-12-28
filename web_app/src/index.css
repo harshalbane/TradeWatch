@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@theme static {
+  --color-page: #0b111b;
+  --color-panel: #111b2b;
+  --color-line: #233249;
+  --color-ink: #edf2fb;
+  --color-muted: #a5b4ca;
+  --color-up: #54deaf;
+  --color-down: #fb8795;
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+    color-scheme: dark;
+  }
+}
