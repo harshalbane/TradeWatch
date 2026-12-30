@@ -1,10 +1,11 @@
 using System.ClientModel;
+using Anthropic;
 using Microsoft.Extensions.AI;
 using OpenAI;
 
 namespace TradeWatch.Service;
 
-/// <summary>Settings for Google Gemini or any OpenAI-compatible chat API, such as Azure OpenAI or a local Ollama server.</summary>
+/// <summary>Settings for Google Gemini, Claude or any OpenAI-compatible chat API, such as Azure OpenAI or a local Ollama server.</summary>
 internal sealed record AiOptions
 {
     public string? Endpoint { get; init; }
@@ -12,11 +13,15 @@ internal sealed record AiOptions
     public string? Model { get; init; }
     /// <summary>Optional because local servers don't need one.</summary>
     public string? ApiKey { get; init; }
+    /// <summary>Optional. A second AI for when this one is out of quota or down.</summary>
+    public AiOptions? Backup { get; init; }
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Endpoint) && !string.IsNullOrWhiteSpace(Model)
-        && (!IsGemini || !string.IsNullOrWhiteSpace(ApiKey));
+        && (!(IsGemini || IsClaude) || !string.IsNullOrWhiteSpace(ApiKey));
 
     public bool IsGemini => BaseUri().Host == "generativelanguage.googleapis.com";
+
+    public bool IsClaude => BaseUri().Host == "api.anthropic.com";
 
     public Uri BaseUri()
     {
@@ -43,6 +48,7 @@ internal static class AiServices
         services.AddTransient<AgentModel>();
         services.AddTransient<IAgentTeam, AgentDebate>();
         services.AddTransient<DayTrader>();
+        services.AddTransient<Swarm>();
         services.AddHttpClient<ICrowdSource, StockTwits>(client =>
         {
             client.BaseAddress = new("https://api.stocktwits.com/api/2/");
@@ -52,7 +58,10 @@ internal static class AiServices
         var options = configuration.GetSection("Ai").Get<AiOptions>() ?? new();
         if (!options.IsConfigured) return;
 
-        services.AddChatClient(CreateClient(options))
+        services.AddChatClient(provider => options.Backup is { IsConfigured: true } backup
+                ? new BackupChatClient(CreateClient(options), CreateClient(backup),
+                    provider.GetRequiredService<ILogger<BackupChatClient>>(), TimeProvider.System)
+                : CreateClient(options))
             .UseFunctionInvocation(configure: invoker => invoker.MaximumIterationsPerRequest = 4);
     }
 
@@ -69,6 +78,22 @@ internal static class AiServices
                 {
                     Effort = chat.Reasoning?.Effort ?? ReasoningEffort.Medium,
                     Output = chat.Reasoning?.Output,
+                })
+                .Build();
+        }
+        if (options.IsClaude)
+        {
+            return new AnthropicClient
+            {
+                ApiKey = options.ApiKey,
+                BaseUrl = options.BaseUri().GetLeftPart(UriPartial.Authority),
+                Timeout = RequestTimeout,
+            }.AsIChatClient(options.Model)
+                // Thinking counts towards the answer's length limit, so more of it could cut the answer short.
+                .AsBuilder()
+                .ConfigureOptions(chat =>
+                {
+                    if (chat.Reasoning is { } reasoning) chat.Reasoning = new() { Effort = reasoning.Effort ?? ReasoningEffort.Low, Output = reasoning.Output };
                 })
                 .Build();
         }

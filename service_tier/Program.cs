@@ -35,6 +35,8 @@ builder.Services.AddSingleton<AgentRuns>();
 builder.Services.AddHostedService(services => services.GetRequiredService<AgentRuns>());
 builder.Services.AddSingleton<DayTraderRuns>();
 builder.Services.AddHostedService(services => services.GetRequiredService<DayTraderRuns>());
+builder.Services.AddSingleton<SwarmRuns>();
+builder.Services.AddHostedService(services => services.GetRequiredService<SwarmRuns>());
 builder.Services.AddSignalR()
     .AddHubOptions<ChatHub>(options => options.MaximumReceiveMessageSize = 256 * 1024);
 builder.Services.AddOpenApi();

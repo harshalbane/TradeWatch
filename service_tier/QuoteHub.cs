@@ -11,11 +11,13 @@ public interface IQuoteUpdates
     Task AgentRunUpdated(AgentRun run);
     /// <summary>Reports progress or the result of a day trader run for the watched ticker.</summary>
     Task DayTraderUpdated(DayTraderRun run);
+    /// <summary>Reports progress or the result of a crowd simulation for the watched ticker.</summary>
+    Task SwarmUpdated(SwarmRun run);
     /// <summary>Adds a line to the debug log of one of the watched ticker's AI runs.</summary>
     Task AgentLogAdded(AgentLogEntry entry);
 }
 
-internal sealed class QuoteHub(QuotePoller poller, AgentRuns runs, DayTraderRuns dayTrader) : Hub<IQuoteUpdates>
+internal sealed class QuoteHub(QuotePoller poller, AgentRuns runs, DayTraderRuns dayTrader, SwarmRuns swarm) : Hub<IQuoteUpdates>
 {
     /// <summary>Watches one ticker per connection. The background worker does the fetching.</summary>
     public MarketSnapshot Watch(string ticker, string? mic) =>
@@ -31,9 +33,13 @@ internal sealed class QuoteHub(QuotePoller poller, AgentRuns runs, DayTraderRuns
     public DayTraderRun? GetDayTraderRun() =>
         poller.GetWatched(Context.ConnectionId) is { } watched ? dayTrader.Get(watched.Ticker) : null;
 
+    /// <summary>Returns the last crowd simulation for the watched ticker, if there is one.</summary>
+    public SwarmRun? GetSwarmRun() =>
+        poller.GetWatched(Context.ConnectionId) is { } watched ? swarm.Get(watched.Ticker) : null;
+
     /// <summary>Returns the debug logs of the watched ticker's last AI runs.</summary>
     public AgentLogEntry[] GetAgentLog() =>
-        poller.GetWatched(Context.ConnectionId) is { } watched ? [.. runs.GetLog(watched.Ticker), .. dayTrader.GetLog(watched.Ticker)] : [];
+        poller.GetWatched(Context.ConnectionId) is { } watched ? [.. runs.GetLog(watched.Ticker), .. dayTrader.GetLog(watched.Ticker), .. swarm.GetLog(watched.Ticker)] : [];
 
     /// <summary>Starts the AI agents on the watched ticker, or joins the run already in progress.</summary>
     public AgentRun RunAgents() => runs.Start(WatchedQuote()) ?? throw new HubException(QueueFull);
@@ -47,6 +53,9 @@ internal sealed class QuoteHub(QuotePoller poller, AgentRuns runs, DayTraderRuns
         }
         return dayTrader.Start(WatchedQuote(), pastedPosts) ?? throw new HubException(QueueFull);
     }
+
+    /// <summary>Starts the crowd simulation on the watched ticker, or joins the run already in progress.</summary>
+    public SwarmRun RunSwarm() => swarm.Start(WatchedQuote()) ?? throw new HubException(QueueFull);
 
     private const string QueueFull = "Too many runs are waiting. Try again in a minute.";
 

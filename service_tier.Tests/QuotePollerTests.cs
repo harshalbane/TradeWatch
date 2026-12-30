@@ -158,6 +158,7 @@ public class QuotePollerTests
         {
             public Task AgentRunUpdated(AgentRun run) => Task.CompletedTask;
             public Task DayTraderUpdated(DayTraderRun run) => Task.CompletedTask;
+            public Task SwarmUpdated(SwarmRun run) => Task.CompletedTask;
             public Task AgentLogAdded(AgentLogEntry entry) => Task.CompletedTask;
             public Task SnapshotUpdated(MarketSnapshot snapshot)
             {

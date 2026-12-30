@@ -18,7 +18,6 @@ appsettings.*.json
 *.sqlite
 *.sqlite3
 *.duckdb
-history_mirofish_cache.json
 
 # Build and test output
 bin/
@@ -44,6 +43,3 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
-
-# MiroFish is a separate project that may be cloned here
-/MiroFish-Offline/

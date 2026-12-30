@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { DebugLog, DebugToggle } from './DebugLog'
-import { compact, marketTime, plain } from './format'
+import { compact, marketTime, plain, stanceColor } from './format'
 import type { AgentBoard, AgentLogEntry, AgentRun, Article, CompanyStats, Stance } from './marketData'
 import { Button, Chevron, Panel } from './ui'
 
-const stanceColor: Record<Stance, string> = { bullish: 'text-up', bearish: 'text-down', neutral: 'text-soft' }
 
 export function Stats({ stats }: { stats: CompanyStats }) {
   const range = stats.week52Low !== null && stats.week52High !== null

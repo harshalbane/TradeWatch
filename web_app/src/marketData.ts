@@ -44,8 +44,20 @@ export type DayTraderRun = {
     rewardToRisk: number | null; reason: string; provesWrong: string
   } | null
 }
+export type SwarmInvestor = {
+  id: number; name: string; kind: string; background: string; openTo: string; position: 'owns' | 'none' | 'short'
+  firstStance: Stance | null; stance: Stance | null
+}
+export type SwarmPost = {
+  id: number; investor: number; round: number; text: string; replyTo: number | null; likes: number; convinced: number[]
+}
+export type SwarmRun = {
+  ticker: string; status: 'running' | 'done' | 'failed'; price: number; startedAt: string; finishedAt: string | null
+  totalRounds: number; investors: SwarmInvestor[]; posts: SwarmPost[]; error: string | null
+  rounds: { number: number; active: number; bullish: number; bearish: number; neutral: number; problem: string | null }[]
+}
 export type AgentLogEntry = {
-  source: 'debate' | 'daytrader'
+  source: 'debate' | 'daytrader' | 'swarm'
   id: number; run: string; at: string; agent: string | null
   kind: 'info' | 'posts' | 'prompt' | 'thinking' | 'answer' | 'error'; text: string
 }

@@ -14,4 +14,3 @@ Easy to get wrong:
 - C# and Python changes need `dev.sh` restarted. Only the web app reloads by itself.
 - Never show a probability or confidence number that isn't measured from past results.
 - In the web app, green and red only mean up and down. Colors live in `web_app/src/index.css`.
-- `analysis/mirofish_bridge.py` isn't connected to anything yet. Keep it: its logic will move to C#.

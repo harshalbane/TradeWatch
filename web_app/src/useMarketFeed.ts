@@ -1,6 +1,6 @@
 import { HubConnectionBuilder, type HubConnection } from '@microsoft/signalr'
 import { useEffect, useRef, useState } from 'react'
-import type { AgentLogEntry, AgentRun, DayTraderRun, Instrument, MarketSnapshot } from './marketData'
+import type { AgentLogEntry, AgentRun, DayTraderRun, Instrument, MarketSnapshot, SwarmRun } from './marketData'
 
 // A newer run replaces the old log, and lines stay in order even if they arrive twice.
 function addLine(log: AgentLogEntry[], entry: AgentLogEntry) {
@@ -19,6 +19,8 @@ export function useMarketFeed({ ticker, mic }: Instrument) {
   const [agentError, setAgentError] = useState('')
   const [dayTrader, setDayTrader] = useState<DayTraderRun | null>(null)
   const [dayTraderError, setDayTraderError] = useState('')
+  const [swarm, setSwarm] = useState<SwarmRun | null>(null)
+  const [swarmError, setSwarmError] = useState('')
   const active = useRef<HubConnection>(null)
   useEffect(() => {
     const connection = new HubConnectionBuilder().withUrl('/hubs/quotes')
@@ -28,6 +30,7 @@ export function useMarketFeed({ ticker, mic }: Instrument) {
     let disposed = false
     let runEvents = 0
     let dayTraderEvents = 0
+    let swarmEvents = 0
     let retry: ReturnType<typeof setTimeout> | undefined
     let events = 0
 
@@ -43,6 +46,9 @@ export function useMarketFeed({ ticker, mic }: Instrument) {
       const dayTraderBefore = dayTraderEvents
       const latest = await connection.invoke<DayTraderRun | null>('GetDayTraderRun')
       if (!disposed && dayTraderBefore === dayTraderEvents) setDayTrader(latest)
+      const swarmBefore = swarmEvents
+      const latestSwarm = await connection.invoke<SwarmRun | null>('GetSwarmRun')
+      if (!disposed && swarmBefore === swarmEvents) setSwarm(latestSwarm)
       const log = await connection.invoke<AgentLogEntry[]>('GetAgentLog')
       // Lines can arrive while the full log is on its way, so merge instead of replacing.
       if (!disposed) setAgentLog(current => log.reduce(addLine, current))
@@ -70,6 +76,10 @@ export function useMarketFeed({ ticker, mic }: Instrument) {
     connection.on('DayTraderUpdated', (run: DayTraderRun) => {
       dayTraderEvents++
       if (!disposed) setDayTrader(run)
+    })
+    connection.on('SwarmUpdated', (run: SwarmRun) => {
+      swarmEvents++
+      if (!disposed) setSwarm(run)
     })
     connection.on('AgentLogAdded', (entry: AgentLogEntry) => {
       if (!disposed) setAgentLog(current => addLine(current, entry))
@@ -108,6 +118,10 @@ export function useMarketFeed({ ticker, mic }: Instrument) {
   const runAgents = () => void start<AgentRun>('RunAgents', [], setAgentRun, setAgentError)
   const runDayTrader = (posts: string) =>
     void start<DayTraderRun>('RunDayTrader', [posts.trim() || null], setDayTrader, setDayTraderError)
+  const runSwarm = () => void start<SwarmRun>('RunSwarm', [], setSwarm, setSwarmError)
 
-  return { snapshot, connectionError, agentLog, agentRun, agentError, runAgents, dayTrader, dayTraderError, runDayTrader }
+  return {
+    snapshot, connectionError, agentLog, agentRun, agentError, runAgents,
+    dayTrader, dayTraderError, runDayTrader, swarm, swarmError, runSwarm,
+  }
 }

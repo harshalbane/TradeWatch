@@ -31,6 +31,9 @@
 - **AI debate (optional).** Six AI traders each take a position, read each other's arguments, then
   hold or change their minds. An agent that fails is shown as failed, never as a vote.
   Tick **Debug** to see the prompts, thinking summaries, timings and retries.
+- **Crowd simulation (optional).** AI makes up 20 different investors, who read the news and real StockTwits
+  posts, then post and reply to each other for three rounds. You see how the mood moved, who changed their
+  mind and which post did it. The people are fiction: it shows how arguments spread, not where the price will go.
 - **AI day trader (optional).** One AI agent reads recent [StockTwits](https://stocktwits.com/) posts
   about the stock, checks them against today's chart, then plans a trade or says "no trade". You can
   also paste posts from X. Code checks every plan's entry, stop and target, and rejects ones that
@@ -59,30 +62,64 @@ Press `Ctrl+C` to stop everything.
 
 ### Turn on the AI features
 
-The chat, the debate and the day trader work with Google Gemini or any OpenAI-compatible API. Settings are kept in
-[.NET User Secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), outside the
-repository. For Gemini, create a key in [Google AI Studio](https://aistudio.google.com/apikey), then run:
+AI is optional, and TradeWatch doesn't come with a key or a default model. You choose the provider and model,
+use your own key, and pay for any usage yourself.
 
-```zsh
-dotnet user-secrets set Ai:Endpoint "https://generativelanguage.googleapis.com/v1beta/openai" --project service_tier
-dotnet user-secrets set Ai:Model "gemini-3.5-flash-lite" --project service_tier
-read -rs 'key?Paste your API key: ' && printf '{"Ai:ApiKey":"%s"}' "$key" | dotnet user-secrets set --project service_tier; unset key
+**1. Pick a provider** and create an API key with it.
+
+| Provider | Endpoint | Model |
+|---|---|---|
+| [Google Gemini](https://aistudio.google.com/apikey) | `https://generativelanguage.googleapis.com/v1beta/openai` | A Gemini model name |
+| [Claude](https://platform.claude.com/) | `https://api.anthropic.com` | A Claude model name |
+| [OpenAI](https://platform.openai.com/api-keys) | `https://api.openai.com/v1` | An OpenAI model name |
+| [Azure OpenAI](https://ai.azure.com/) | `https://YOUR-RESOURCE.openai.azure.com` | Your deployment name |
+| [Ollama](https://ollama.com/), on your computer | `http://localhost:11434/v1` | A model you've pulled. No key needed |
+
+Other services with an OpenAI-compatible API should work too. Use the exact model name from your provider's
+documentation. A small, fast model is enough, but it must support tools and structured (JSON) output.
+
+**2. Save your settings.** Replace the two values in capitals. The last line asks for your key without showing it.
+
+```sh
+dotnet user-secrets set Ai:Endpoint "YOUR-ENDPOINT" --project service_tier
+dotnet user-secrets set Ai:Model "YOUR-MODEL" --project service_tier
+printf 'Paste your API key: '; read -rs key; echo; printf '{"Ai:ApiKey":"%s"}' "$key" | dotnet user-secrets set --project service_tier; unset key
 ```
 
-The last line is for zsh. In bash, use `read -rsp 'Paste your API key: ' key` for its first part.
-Restart `dev.sh` afterwards.
+These are stored in [.NET User Secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) on your
+computer, outside the repository, so they can't be committed by accident.
 
-| Provider | `Ai:Endpoint` | `Ai:Model` |
+**3. Restart `dev.sh`.**
+
+#### Add a backup AI
+
+Optional. When the main AI is out of quota or credits, overloaded or unreachable, TradeWatch uses the backup for
+five minutes, then tries the main one again. The backup can be another provider, or another model from the same
+one. A different provider is safer, because both models of one provider can be down together.
+
+```sh
+dotnet user-secrets set Ai:Backup:Endpoint "YOUR-BACKUP-ENDPOINT" --project service_tier
+dotnet user-secrets set Ai:Backup:Model "YOUR-BACKUP-MODEL" --project service_tier
+printf 'Paste your backup API key: '; read -rs key; echo; printf '{"Ai:Backup:ApiKey":"%s"}' "$key" | dotnet user-secrets set --project service_tier; unset key
+```
+
+A wrong key or model name doesn't switch to the backup, so you notice the mistake. Tick **Debug** in a panel to
+see which model wrote each answer. To turn the AI off again, run `dotnet user-secrets clear --project service_tier`.
+
+#### Usage and cost
+
+| Feature | AI requests per run | What it sends to your provider |
 |---|---|---|
-| Google Gemini | as above | a Gemini model name |
-| Azure OpenAI | `https://YOUR-RESOURCE.openai.azure.com` | your deployment name |
-| Ollama (local) | `http://localhost:11434/v1` | a pulled model that supports tools; no key needed |
+| Chat | 1 or more per question | The ticker's data and up to 16 recent messages |
+| Debate | Up to 12 | The ticker's data |
+| Crowd simulation | 13 | The ticker's data and up to 25 StockTwits posts |
+| Day trader | 1 or 2 | The ticker's data, StockTwits posts and anything you paste |
 
-Each chat question sends the ticker, its data and up to 16 recent messages to the provider you
-choose. A debate sends the ticker's data in up to 12 requests, plus retries if the provider is busy.
-The day trader sends the ticker's data, StockTwits posts and anything you
-paste, in one or two requests plus retries. The provider may charge for all of these. Pasted posts
-aren't saved by TradeWatch. StockTwits needs no key, and is only read when you run the day trader.
+Retries are extra. Free plans often limit requests per minute and per day, so run one feature at a time. Chat
+subscriptions such as Claude Pro or ChatGPT Plus usually don't include API use.
+
+Pasted posts aren't saved by TradeWatch. StockTwits needs no key, and is only read when you run the crowd
+simulation or the day trader.
 
 ### Other settings
 
@@ -100,17 +137,18 @@ All optional. Set them in your shell before running `dev.sh`.
 ## Architecture
 
 These diagrams follow the [C4 model](https://c4model.com/): the first shows what TradeWatch talks
-to, and the second looks inside it. **Dashed orange boxes are planned and don't exist yet.**
+to, and the second looks inside it.
 
 ### Level 1: system context
 
-![A trader asks TradeWatch about a ticker. TradeWatch gets market data and news from Yahoo Finance, public posts from StockTwits and answers from an AI provider. A hosted model for the agent simulation is planned.](docs/architecture-context.svg)
+![A trader asks TradeWatch about a ticker. TradeWatch gets market data and news from Yahoo Finance, public posts from StockTwits and answers from an AI provider.](docs/architecture-context.svg)
 
 ### Level 2: containers
 
 Everything inside the outline is part of TradeWatch. Everything outside it is run by someone else.
+**The dashed orange store is planned and doesn't exist yet.**
 
-![Inside TradeWatch, the React web app talks to the C# service tier, which talks to the Python data service, which stores daily bars in DuckDB. The service tier calls the AI provider and StockTwits, and the data service calls Yahoo Finance. The history store and agent simulation are planned.](docs/architecture-containers.svg)
+![Inside TradeWatch, the React web app talks to the C# service tier, which talks to the Python data service, which stores daily bars in DuckDB. The service tier calls the AI provider and StockTwits, and the data service calls Yahoo Finance. A history store is planned.](docs/architecture-containers.svg)
 
 **What happens when you search a ticker**
 
@@ -129,7 +167,7 @@ low. The reasons behind this design, and the full target architecture, are in
 | Path | What's there |
 |---|---|
 | `web_app/` | React dashboard |
-| `service_tier/` | C# service: worker, caching, SignalR, AI chat, AI debate and AI day trader |
+| `service_tier/` | C# service: worker, caching, SignalR, AI chat, AI debate, crowd simulation and AI day trader |
 | `service_tier.Tests/` | C# tests |
 | `data_service/` | Python service: Yahoo adapter, bar store and its tests |
 | `analysis/` | Indicators, news and rule-based votes, used by the data service |
@@ -172,9 +210,9 @@ Contributions are welcome, from bug reports to new features.
 - [x] AI agents that debate a ticker
 - [x] AI day trader that reads StockTwits
 - [ ] Posts from X without pasting them (its API is paid)
-- [ ] Saved history of agent positions
+- [ ] Track record: save each AI vote and check it against the price later
 - [x] Automatic checks on GitHub
-- [ ] [MiroFish](https://github.com/nikmcfly/MiroFish-Offline) agent simulation
+- [x] Crowd simulation built on Microsoft Agent Framework
 - [ ] Cloud hosting
 
 ## Troubleshooting
@@ -187,7 +225,8 @@ Contributions are welcome, from bug reports to new features.
 | "Yahoo is unavailable right now" | Yahoo may be limiting requests. TradeWatch keeps the last price and retries |
 | "AI isn't set up yet" | Follow [Turn on the AI features](#turn-on-the-ai-features) and restart |
 | "StockTwits couldn't be read" | Try again later, or paste some posts and run it again |
-| "The AI model is overloaded" | Try again shortly, or set `Ai:Model` to another model |
+| "The AI model is overloaded" | Try again shortly, set `Ai:Model` to another model, or [add a backup](#add-a-backup-ai) |
+| "The AI account is out of credits" | Add credits with the provider, or [add a backup](#add-a-backup-ai) |
 
 ## Security
 
@@ -203,4 +242,5 @@ TradeWatch is released under the [MIT License](LICENSE).
 
 - [yfinance](https://github.com/ranaroussi/yfinance) for market data
 - [Lightweight Charts](https://github.com/tradingview/lightweight-charts) by TradingView
-- [MiroFish-Offline](https://github.com/nikmcfly/MiroFish-Offline), a separate AGPL-3.0 project that isn't included here
+- [Microsoft Agent Framework](https://github.com/microsoft/agent-framework), which runs the crowd simulation's steps
+- [MiroFish](https://github.com/666ghj/MiroFish), for the idea of simulating a crowd. None of its code is used

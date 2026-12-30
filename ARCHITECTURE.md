@@ -10,7 +10,7 @@ re-litigate it or suggest the rejected alternative.
 
 A trading assistant. Pulls market data, computes technical signals, aggregates news,
 and puts an LLM harness on top with tool access so the user can ask questions in plain
-language. A multi-agent simulation (MiroFish) produces differentiated positions on a
+language. A simulated crowd of AI investors shows how arguments spread about a
 ticker, which is the distinguishing feature of the project.
 
 ---
@@ -20,10 +20,10 @@ ticker, which is the distinguishing feature of the project.
 | Area | Where | Notes |
 |---|---|---|
 | Web app | `web_app/` | React dashboard, rendering only |
-| Service tier | `service_tier/` | Worker, caching, live updates, AI chat, debate and day trader |
+| Service tier | `service_tier/` | Worker, caching, live updates, AI chat, debate, crowd simulation and day trader |
 | Data service | `data_service/` | Yahoo adapter and bar store |
 | Signals, news, rule-based votes | `analysis/` | **Keep in Python** |
-| MiroFish client | `analysis/mirofish_bridge.py` | Tested but not connected yet. Its logic ports to C# |
+| Crowd simulation | `service_tier/Swarm*.cs` | Microsoft Agent Framework workflow. See [below](#crowd-simulation) |
 
 The project began as a PyQt6 desktop app, which has been removed. It is still in the git history.
 
@@ -39,7 +39,7 @@ A container is anything separately runnable: an app, a service or a data store.
 
 ![The parts inside TradeWatch](docs/architecture-containers.svg)
 
-Dashed orange boxes are planned and don't exist yet.
+The dashed orange store is planned and doesn't exist yet.
 
 ### Diagram conventions
 
@@ -65,12 +65,15 @@ if someone asks to go deeper.
 - Caching (`HybridCache`) in front of the data service
 - One `BackgroundService` poll loop, not several uncoordinated timers
 - SignalR hub pushing updates to clients
-- AI provider abstraction (Anthropic, Azure OpenAI) behind one interface, DI-registered
+- AI provider abstraction (Gemini, Claude, Azure OpenAI, Ollama) behind one interface, DI-registered
   - The interface is `IChatClient` from `Microsoft.Extensions.AI`. Gemini uses
-    Google's client; Azure OpenAI and Ollama share the OpenAI one. Anthropic is not wired up yet
+    Google's client; Claude uses Anthropic's; Azure OpenAI and Ollama share the OpenAI one
+  - `BackupChatClient` wraps two of them and switches when the main one is out of quota or down. A wrong
+    key or model name never switches, so setup mistakes stay visible
   - Chat streams over SignalR (`/hubs/chat`). Its tools read stored bars and signals only
-- MiroFish HTTP client
-- History and agent positions in SQLite via EF Core
+- Crowd simulation, as a Microsoft Agent Framework workflow
+
+Planned: a history of AI votes in SQLite, to check them against later prices.
 
 **Data service** — FastAPI. Owns only what has no C# equivalent:
 - Indicator computation (`ta`, pandas)
@@ -78,8 +81,8 @@ if someone asks to go deeper.
 - Reads from DuckDB; never fetches per request
 
 **Bar store** — DuckDB over Parquet. Columnar, so a query over `close` never reads the
-other columns. Filled by the bulk loader on a schedule. The loader owns the market-data
-provider adapter; the service reads the same OHLCV schema regardless of provider.
+other columns. The worker asks for two years of daily bars when a ticker is opened, then once per
+completed session. `ingest.py` can also import bars from Twelve Data by hand. Both write the same schema.
 
 ---
 
@@ -92,47 +95,22 @@ provider adapter; the service reads the same OHLCV schema regardless of provider
 | React + TypeScript frontend | Best charting ecosystem; `lightweight-charts` is TradingView's own renderer and handles clipping, level-of-detail and pan/zoom | Blazor WASM — weaker charting, JS interop needed anyway |
 | SignalR for live updates | Server polls once and pushes; clients stop polling. Fixes the rate-limit problem at the root | Client polling |
 | DuckDB + Parquet | Columnar: reads only the columns needed, compresses well. Right shape for scanning millions of bars | SQLite for bars — wrong shape for columnar scans |
-| SQLite for history and agent positions | Point lookups and small writes. Different job from DuckDB; both are used | JSON files |
-| Hosted LLM endpoint for MiroFish | qwen2.5:32b needs ~20GB at 4-bit. Neither dev machine can serve it usefully. Hosted inference is per-token (~$0.20/1M) against ~$1.42/GPU-hour for a bursty single-user workload | Local Ollama; renting a GPU VM |
-| Azure Container Apps | Deployment target. ASP.NET Core serves the built React bundle, so two containers not three | Three separate deployables |
+| SQLite for the history of AI votes (planned) | Point lookups and small writes. A different job from DuckDB | JSON files |
+| Microsoft Agent Framework for the crowd simulation | A stable C# library that runs inside the service and uses the AI provider already set up. Its workflows give parallel steps, a wait for all of them, loops and live events | MiroFish: a separate app that needs either Neo4j and a large local model, or a Zep account. TinyTroupe and Concordia: Python only |
+| Azure Container Apps (planned) | Deployment target. ASP.NET Core serves the built React bundle, so two containers not three | Three separate deployables |
 
 ---
 
 ## Development environment
 
-Two machines, joined over Tailscale:
+Everything runs on one computer. `dev.sh` starts all three services, and [CONTRIBUTING.md](CONTRIBUTING.md) has
+the setup. AI models run at the provider each person sets up, so no GPU is needed.
 
-| Machine | Spec | Role |
-|---|---|---|
-| **MacBook Air M4** | 16GB unified, Apple Silicon, fanless | Writing code. IDE, dev servers, browser |
-| **ThinkPad L14** | Ryzen 5 5675U, 32GB, Windows | Docker host. Neo4j, MiroFish, long-running services |
-
-Code on the Mac, point services at the ThinkPad's MagicDNS name
-(`thinkpad.<tailnet>.ts.net`) rather than a 100.x address.
-
-### Machine constraints
-
-- **Always build images for amd64.** Azure Container Apps runs `linux/amd64`; Docker on
-  Apple Silicon defaults to `arm64`. An arm64 image pushes fine and then fails to start
-  in Azure with an unhelpful exec format error.
+- **Build images for amd64.** Azure Container Apps runs `linux/amd64`, but Docker on Apple Silicon defaults to
+  `arm64`. An arm64 image pushes fine and then fails to start in Azure with an unhelpful exec format error.
   ```
   docker build --platform linux/amd64 -t <name> .
   ```
-- **Nothing heavy runs on the Air.** 16GB does not fit Docker plus Neo4j plus two dev
-  servers plus an IDE and a browser. It is fanless, so sustained loads throttle.
-- **Neither machine can serve qwen2.5:32b.** The Air lacks the memory; the ThinkPad has
-  the RAM but is memory-bandwidth bound at roughly 1–2 tokens/second on CPU, and its
-  integrated Vega graphics offer no usable offload.
-- `nomic-embed-text` (137M params) runs fine on CPU and stays local.
-- `dev.sh` starts all three services on the Mac.
-
-### Tailscale gotchas
-
-- Bind published ports to all interfaces. `-p 7474:7474`, never `-p 127.0.0.1:7474:7474`
-  — the latter is invisible across the tailnet.
-- Windows Firewall blocks inbound by default. Allow traffic on the Tailscale interface.
-- Set the ThinkPad to never sleep on AC, or the Mac gets connection-refused with no
-  obvious cause.
 
 ---
 
@@ -156,10 +134,37 @@ Code on the Mac, point services at the ThinkPad's MagicDNS name
 - **One poll loop.** A single `BackgroundService`. Do not add per-feature timers.
 - **All network calls carry timeouts.** A hang without one silently stops every later refresh.
 - **No inline styles.** One theme source, Tailwind classes.
-- **MiroFish answers interviews only after its rounds finish.** Poll `env-status` until
-  `env_alive` is true. Never count an unreadable answer as a vote. Pick one network in
-  `/simulation/start`, not `/create`: preparation waits for both networks' profile files.
-- **MiroFish is reached over HTTP only.** The simulation engine is upstream code, not ours.
+
+---
+
+## Crowd simulation
+
+`Swarm` builds a small graph of steps and Microsoft Agent Framework runs it:
+
+```text
+casting ──> feed ──┬──> group 1 ──┐
+             ▲     ├──> group 2 ──┤
+             │     ├──> group 3 ──┤
+             │     └──> group 4 ──┤
+             └── waits for all 4 ─┘    three times, then the feed step returns the result
+```
+
+| Step | Uses AI | What it does |
+|---|---|---|
+| `CastingStep` | One call | Makes up 20 investors and what kind of point sways each one |
+| `GroupStep` ×4 | One call per round each | Plays about five investors: do they post, reply, like or change their view? |
+| `FeedStep` | Never | Checks every move, updates the discussion, then starts the next round or finishes |
+
+- **Only `FeedStep` changes the discussion.** Groups get a read-only copy and send back moves, so nothing is
+  shared between parallel steps and no locks are needed.
+- **The rules are code, not prompt.** `SwarmDiscussion` ignores replies to posts that don't exist, second moves and
+  likes for your own post. A change of view only counts if it names the post that caused it.
+- **A group that fails is shown, not hidden.** Its investors sit the round out. If most groups fail in round 1, the
+  run fails.
+- **Twenty people take 13 AI calls, not 61**, because each call plays a group. The cost is that people in one
+  group are less independent of each other.
+- **The number of bullish investors isn't a forecast.** It depends on the people the AI makes up, so it differs
+  between runs. Never present it as one.
 
 ---
 
@@ -169,19 +174,23 @@ Endpoints shape around what the UI needs, not around internal function signature
 Do not leak pandas structures across the wire.
 
 ```
-GET /health
-GET /quote/{ticker}            -> price, prevClose, change, changePct, asOf
-GET /bars/{ticker}             ?period=3mo&interval=1d  -> Bar[]
-GET /signals/{ticker}          ?period=3mo&interval=1d  -> Signal[], currentPrice
-GET /fundamentals/{ticker}     -> marketCap, pe, beta, sma20/50/200, atr14, week52
-GET /news/{ticker}             -> Article[]
-GET /agents/{ticker}           -> AgentPosition[], source: "mirofish" | "local"
+GET  /health
+GET  /bars/{ticker}               ?period=3mo&interval=1d  -> Bar[]
+GET  /signals/{ticker}            ?period=3mo&interval=1d  -> Signal[], currentPrice
+
+Used only by the background worker:
+GET  /internal/us-market-session  -> whether the US market is open, and today's session
+GET  /internal/intraday/{ticker}  -> today's minute candles and the previous close
+POST /internal/history/{ticker}   -> stores completed daily bars
+GET  /internal/news/{ticker}      -> Article[]
+GET  /internal/stats/{ticker}     -> marketCap, pe, beta, moving averages, 52-week range
+POST /internal/agents/{ticker}    -> rule-based votes
 ```
 
 Notes:
-- `/quote` is separate from `/fundamentals`. When these were one function,
-  which is why a price refresh dragged a year of daily bars with it.
-- The initial `/quote` endpoint is in C# and serves the last background-polled quote
+- Prices and company figures are separate. When they were one function, every price
+  refresh dragged a year of daily bars with it.
+- `/quote` is in C#, not here. It serves the last background-polled quote
   with `asOf`, `checkedAt`, `currency`, and `isMarketOpen`. It reports an unavailable
   quote instead of substituting a historical close.
 - `/signals` reads stored bars for the requested period and MIC; no provider call
@@ -189,9 +198,6 @@ Notes:
   returns the last stored close as `currentPrice`.
 - The initial `/bars` slice supports daily bars (`1d`) only. `mic` selects the exchange
   segment (default `XNGS`); daily bar dates are exchange-local session dates.
-- `/agents` reports `source` so the UI can show whether MiroFish or the local fallback
-  answered.
-- Set `Cache-Control` on responses: short on `/quote`, long on `/fundamentals`.
 
 ---
 
@@ -213,6 +219,8 @@ is doing, and never draw more than the screen can show.**
 
 ## Build order
 
+Steps 2 and 8 aren't done yet.
+
 1. FastAPI `/health` and `/bars` + Dockerfile. Import daily bars directly to Parquet
    with a one-shot loader; never call the provider from the API. Twelve Data is the
    first adapter to trial, not a required provider.
@@ -228,15 +236,15 @@ is doing, and never draw more than the screen can show.**
    The worker checks a local US exchange calendar and requests Yahoo data through
    Python's internal adapter, which also detects the listing exchange. Minute
    candles serve the headline price and Today view, stay in memory, and are not
-   used for signals or MiroFish. Once the close has settled they are reused.
+   used for signals. Once the close has settled they are reused.
    Daily bars are refreshed once per completed session and stored in Parquet.
    News, company figures and agent positions refresh about every 15 minutes in the
    same loop. C# loads news and figures in parallel, then passes them to
    `IAgentSource`, which scores Python's rule-based personas.
    AI agents are separate and run only when the user asks. `AgentRuns` queues one run
-   at a time, and `IAgentTeam` does the work: `AgentDebate` today, a MiroFish client later.
-   MiroFish will be a checkbox that adds its votes next to the debate. Votes from different
-   sources are never merged or substituted for each other.
+   at a time, and `IAgentTeam` does the work: `AgentDebate` today.
+   The crowd simulation has its own queue and panel. Votes from different sources are never
+   merged or substituted for each other.
    The day trader is one agent with its own queue, built on the same `BackgroundRuns` and
    `AgentModel` classes. `ICrowdSource` supplies its posts: `StockTwits` today, with X possible
    later. C# filters spam and calculates the time left, VWAP and levels, because models get
@@ -252,7 +260,7 @@ Each step should leave something that runs.
 ## Out of scope for now
 
 - **Agent accountability** — logging each agent's position and thesis, then scoring
-  against subsequent price action. The most valuable future feature, but it needs
-  historical outcomes to score against. Revisit once the bar store exists.
+  against subsequent price action. The most valuable next feature. The bar store
+  already has the prices to score against.
 - Backtesting and parameter sweeps. Depends on the local data store.
-- Key Vault, cloud history storage. User Secrets and local SQLite are correct at this scale.
+- Key Vault and cloud storage. User Secrets and local files are enough at this scale.

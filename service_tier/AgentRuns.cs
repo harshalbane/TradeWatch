@@ -44,3 +44,24 @@ internal sealed class DayTraderRuns(IServiceScopeFactory scopes, ITickerWatchers
 
     protected override Task SendAsync(IQuoteUpdates clients, DayTraderRun run) => clients.DayTraderUpdated(run);
 }
+
+/// <summary>Runs the crowd simulation in the background.</summary>
+internal sealed class SwarmRuns(IServiceScopeFactory scopes, ITickerWatchers watchers, IHubContext<QuoteHub, IQuoteUpdates> hub,
+    ILogger<SwarmRuns> logger) : BackgroundRuns<SwarmRun>("swarm", watchers, hub, logger)
+{
+    public SwarmRun? Start(QuoteResponse quote)
+    {
+        var run = new SwarmRun(quote.Ticker, "running", quote.Price, DateTimeOffset.UtcNow, null, Swarm.Rounds, [], [], [], null);
+        return Enqueue(run, async (progress, cancellationToken) =>
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<Swarm>()
+                .RunAsync(new(quote.Ticker, quote.Mic), run, progress, cancellationToken);
+        });
+    }
+
+    protected override SwarmRun Fail(SwarmRun run, string error) =>
+        run with { Status = "failed", FinishedAt = DateTimeOffset.UtcNow, Error = error };
+
+    protected override Task SendAsync(IQuoteUpdates clients, SwarmRun run) => clients.SwarmUpdated(run);
+}
