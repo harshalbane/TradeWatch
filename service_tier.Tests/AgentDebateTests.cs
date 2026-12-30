@@ -177,6 +177,7 @@ public class AgentDebateTests
         public string[] GetConnections(string ticker) => ["tab"];
         public Task SnapshotUpdated(MarketSnapshot snapshot) => Task.CompletedTask;
         public Task DayTraderUpdated(DayTraderRun run) => Task.CompletedTask;
+        public Task SwarmUpdated(SwarmRun run) => Task.CompletedTask;
         public Task AgentLogAdded(AgentLogEntry entry) => Task.CompletedTask;
         public Task AgentRunUpdated(AgentRun run)
         {

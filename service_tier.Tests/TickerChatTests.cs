@@ -69,7 +69,9 @@ public class TickerChatTests
     [InlineData("https://generativelanguage.googleapis.com/v1beta/openai", null, false)]
     [InlineData("https://generativelanguage.googleapis.com/v1beta/openai", "key", true)]
     [InlineData("http://localhost:11434/v1", null, true)]
-    public void GeminiNeedsAKeyButLocalServersDoNot(string endpoint, string? key, bool configured) =>
+    [InlineData("https://api.anthropic.com", null, false)]
+    [InlineData("https://api.anthropic.com", "key", true)]
+    public void HostedProvidersNeedAKeyButLocalServersDoNot(string endpoint, string? key, bool configured) =>
         Assert.Equal(configured, new AiOptions { Endpoint = endpoint, Model = "m", ApiKey = key }.IsConfigured);
 
     [Fact]

@@ -1,3 +1,6 @@
+import type { Stance } from './marketData'
+
+export const stanceColor: Record<Stance, string> = { bullish: 'text-up', bearish: 'text-down', neutral: 'text-soft' }
 export const plain = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const signed = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' })
 export const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 })

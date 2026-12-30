@@ -6,6 +6,7 @@ import { marketTime, plain, signed } from './format'
 import { getMarketData, instrumentKey, parseInstrument, type Instrument, type MarketData, type MarketSnapshot, type Quote } from './marketData'
 import { AiDebate, News, RuleVotes, Stats } from './Research'
 import { Search } from './Search'
+import { Swarm } from './Swarm'
 import { Panel } from './ui'
 import { useMarketFeed } from './useMarketFeed'
 
@@ -109,7 +110,10 @@ function PriceLine({ quote }: { quote: Quote }) {
 
 function Dashboard({ instrument }: { instrument: Instrument }) {
   const { ticker } = instrument
-  const { snapshot, connectionError, agentLog, agentRun, agentError, runAgents, dayTrader, dayTraderError, runDayTrader } = useMarketFeed(instrument)
+  const {
+    snapshot, connectionError, agentLog, agentRun, agentError, runAgents,
+    dayTrader, dayTraderError, runDayTrader, swarm, swarmError, runSwarm,
+  } = useMarketFeed(instrument)
   const quote = snapshot?.quote
   const intraday = snapshot?.intraday
   const research = snapshot?.research
@@ -167,6 +171,8 @@ function Dashboard({ instrument }: { instrument: Instrument }) {
 
         <AiDebate run={agentRun} log={agentLog.filter(line => line.source === 'debate')} error={agentError}
           ready={!!research && !connectionError} onRun={runAgents} />
+        <Swarm run={swarm} log={agentLog.filter(line => line.source === 'swarm')} error={swarmError}
+          ready={!!research && !connectionError} onRun={runSwarm} />
         <DayTrader ticker={ticker} run={dayTrader} log={agentLog.filter(line => line.source === 'daytrader')} error={dayTraderError}
           ready={!!research && !!intraday && !connectionError} onRun={runDayTrader} />
         <Chat ticker={ticker} mic={snapshot?.mic ?? instrument.mic} />

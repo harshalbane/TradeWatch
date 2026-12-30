@@ -51,6 +51,12 @@ internal sealed class FakeData : IMarketData
         new(new SignalsResponse([new("MACD Bullish Cross", "", true, "MACD 1 > 0", "", "", "")], 12));
 }
 
+internal sealed class FakeCrowd(CrowdPost[]? posts) : ICrowdSource
+{
+    public Task<IReadOnlyList<CrowdPost>> GetPostsAsync(string ticker, CancellationToken cancellationToken) =>
+        posts is null ? throw new HttpRequestException("blocked") : Task.FromResult<IReadOnlyList<CrowdPost>>(posts);
+}
+
 internal sealed class FakeModel(Func<IList<ChatMessage>, ChatResponseUpdate[]> reply, Exception? failure = null) : IChatClient
 {
     public List<IList<ChatMessage>> Requests { get; } = [];
@@ -71,7 +77,9 @@ internal sealed class FakeModel(Func<IList<ChatMessage>, ChatResponseUpdate[]> r
         var request = messages.ToList();
         lock (Requests) Requests.Add(request);
         await Task.Yield();
-        return reply(request).ToChatResponse();
+        var response = reply(request).ToChatResponse();
+        response.ModelId = "fake-model";
+        return response;
     }
     public object? GetService(Type serviceType, object? serviceKey = null) => null;
     public void Dispose() { }

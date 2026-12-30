@@ -33,8 +33,6 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Data service tests
         run: uv run --no-project --python 3.13 --with-requirements data_service/requirements.txt python -m unittest data_service.test_bars
-      - name: MiroFish client tests
-        run: uv run --no-project --python 3.13 --with requests python -m unittest analysis.test_mirofish_bridge
 
   web:
     name: Web app

@@ -166,12 +166,6 @@ public class DayTraderTests
     private static ChatResponseUpdate[] Reply(DayTrader.Answer answer) =>
         [new(ChatRole.Assistant, System.Text.Json.JsonSerializer.Serialize(answer, System.Text.Json.JsonSerializerOptions.Web))];
 
-    private sealed class FakeCrowd(CrowdPost[]? posts) : ICrowdSource
-    {
-        public Task<IReadOnlyList<CrowdPost>> GetPostsAsync(string ticker, CancellationToken cancellationToken) =>
-            posts is null ? throw new HttpRequestException("blocked") : Task.FromResult<IReadOnlyList<CrowdPost>>(posts);
-    }
-
     private sealed class StubHandler(Func<HttpRequestMessage, string> reply) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

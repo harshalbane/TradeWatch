@@ -32,7 +32,7 @@ internal interface IRunProgress<in TRun> : IRunLog
     Task ReportAsync(TRun run);
 }
 
-/// <summary>A team of AI agents that takes a while to reach its positions. MiroFish can be added as another team.</summary>
+/// <summary>A team of AI agents that takes a while to reach its positions.</summary>
 internal interface IAgentTeam
 {
     /// <summary>Runs the team and reports each step. The returned run is finished.</summary>
